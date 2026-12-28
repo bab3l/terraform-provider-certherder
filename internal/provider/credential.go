@@ -40,7 +40,9 @@ var credentials = &object[credentialModel, certherder.Credential]{
 		return schema.Schema{
 			MarkdownDescription: "An API key. It is `ch_<key_id>.<secret>`, and you choose the secret, so that it never has to be in the state. " +
 				"An API key cannot be changed: every change makes a new one and revokes the old one. " +
-				"Destroying it revokes it at once. The server keeps the revoked key in its list, unless `delete_on_destroy` is `true`.",
+				"Destroying it revokes it at once. The server keeps the revoked key in its list, unless `delete_on_destroy` is `true`.\n\n" +
+				"With an ephemeral password, as in the example, the secret exists only during the apply that creates the key. If that apply fails before the key is stored, " +
+				"change the version to make a new key: the next apply has another password.",
 			Attributes: map[string]schema.Attribute{
 				"id": idAttribute(),
 				"name": schema.StringAttribute{

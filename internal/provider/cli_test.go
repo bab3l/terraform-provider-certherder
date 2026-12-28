@@ -3,12 +3,16 @@ package provider
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -35,7 +39,7 @@ var mirror = sync.OnceValues(func() (string, error) {
 	binary := filepath.Join(dir, "registry.terraform.io/bab3l/certherder/99.0.0", runtime.GOOS+"_"+runtime.GOARCH, "terraform-provider-certherder_v99.0.0")
 	out, err := exec.Command("go", "build", "-o", binary, "../..").CombinedOutput()
 	if err != nil {
-		os.Stderr.Write(out)
+		err = fmt.Errorf("%w\n%s", err, out)
 	}
 	return dir, err
 })
@@ -276,7 +280,19 @@ resource "terraform_data" "test" {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"terraform.tfstate", "terraform.tfstate.backup", "trace.log", "create.tfplan/tfplan", "change.tfplan/tfstate", "destroy.tfplan/tfplan"} {
+	// Private state is base64 in the plan, and in the state base64 of that.
+	for name, content := range maps.Clone(texts) {
+		for _, layer := range []string{" in base64", " in base64 twice"} {
+			var decoded []byte
+			for _, match := range base64Text.FindAll(content, -1) {
+				if b, err := base64.StdEncoding.DecodeString(string(match)); err == nil {
+					decoded = append(decoded, b...)
+				}
+			}
+			texts[name+layer], content = decoded, decoded
+		}
+	}
+	for _, name := range []string{"terraform.tfstate", "terraform.tfstate in base64", "terraform.tfstate.backup", "trace.log", "create.tfplan/tfplan", "change.tfplan/tfstate", "destroy.tfplan/tfplan"} {
 		if len(texts[name]) == 0 {
 			t.Errorf("%s was not searched", name)
 		}
@@ -299,6 +315,8 @@ resource "terraform_data" "test" {
 		}
 	}
 }
+
+var base64Text = regexp.MustCompile(`[A-Za-z0-9+/]{16,}={0,2}`)
 
 func unzip(name string, content []byte, into map[string][]byte) error {
 	z, err := zip.NewReader(bytes.NewReader(content), int64(len(content)))

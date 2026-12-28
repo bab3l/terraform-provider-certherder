@@ -320,7 +320,7 @@ resource "vault_kv_secret_v2" "api" {
 }
 
 func vaultRead(name string) (map[string]string, error) {
-	req, err := http.NewRequest(http.MethodGet, os.Getenv("VAULT_ADDR")+"/v1/secret/data/"+name, nil)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, os.Getenv("VAULT_ADDR")+"/v1/secret/data/"+name, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -329,7 +329,7 @@ func vaultRead(name string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("Vault says %s", resp.Status)
 	}

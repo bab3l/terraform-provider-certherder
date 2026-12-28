@@ -1,0 +1,1045 @@
+{
+  "data.certherder_authority": {
+    "type": "schema"
+  },
+  "data.certherder_authority.certificate_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_authority.chain_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_authority.client_only": {
+    "type": "tftypes.Bool",
+    "computed": true
+  },
+  "data.certherder_authority.common_name": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_authority.country": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_authority.crl_url": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_authority.csr_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_authority.id": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_authority.issuer_id": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "data.certherder_authority.key_type": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_authority.not_after": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_authority.not_before": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_authority.organization": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_authority.permitted_dns_names": {
+    "type": "tftypes.Set[tftypes.String]",
+    "computed": true
+  },
+  "data.certherder_authority.state": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate": {
+    "type": "schema"
+  },
+  "data.certherder_certificate.acme_provider": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.certificate_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.chain_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.challenge_type": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.consumer_id": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_certificate.custom_acme_url": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.destination_ids": {
+    "type": "tftypes.Set[tftypes.String]",
+    "computed": true
+  },
+  "data.certherder_certificate.domains": {
+    "type": "tftypes.List[tftypes.String]",
+    "computed": true
+  },
+  "data.certherder_certificate.fingerprint": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.id": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_certificate.issuer_id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.key_exposed": {
+    "type": "tftypes.Bool",
+    "computed": true
+  },
+  "data.certherder_certificate.metadata": {
+    "type": "tftypes.Map[tftypes.String]",
+    "computed": true
+  },
+  "data.certherder_certificate.name": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_certificate.not_after": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.not_before": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.profile_id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.provider_kind": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.renewal_enabled": {
+    "type": "tftypes.Bool",
+    "computed": true
+  },
+  "data.certherder_certificate.renewal_lead_seconds": {
+    "type": "tftypes.Number",
+    "computed": true
+  },
+  "data.certherder_certificate.sequence": {
+    "type": "tftypes.Number",
+    "computed": true
+  },
+  "data.certherder_certificate.serial": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.status": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.sunset_at": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_certificate.version_id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_consumer": {
+    "type": "schema"
+  },
+  "data.certherder_consumer.id": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_consumer.issuer_ids": {
+    "type": "tftypes.Set[tftypes.String]",
+    "computed": true
+  },
+  "data.certherder_consumer.name": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_consumer.name_patterns": {
+    "type": "tftypes.Set[tftypes.String]",
+    "computed": true
+  },
+  "data.certherder_consumer.profile_ids": {
+    "type": "tftypes.Set[tftypes.String]",
+    "computed": true
+  },
+  "data.certherder_credential": {
+    "type": "schema"
+  },
+  "data.certherder_credential.consumer_id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_credential.expires_at": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_credential.id": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_credential.key_id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_credential.name": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_credential.role": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_destination": {
+    "type": "schema"
+  },
+  "data.certherder_destination.id": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_destination.name": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_destination.vault_kv": {
+    "type": "nested SINGLE",
+    "computed": true
+  },
+  "data.certherder_destination.vault_kv.address": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_destination.vault_kv.auth": {
+    "type": "nested SINGLE",
+    "computed": true
+  },
+  "data.certherder_destination.vault_kv.auth.method": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_destination.vault_kv.auth.mount": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_destination.vault_kv.auth.role_id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_destination.vault_kv.ca_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_destination.vault_kv.mount": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_destination.vault_kv.namespace": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_destination.vault_kv.path_template": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_dns_zone": {
+    "type": "schema"
+  },
+  "data.certherder_dns_zone.dns_provider": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_dns_zone.domain": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_dns_zone.hosted_zone_id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_dns_zone.id": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_dns_zone.region": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_dns_zone.role_arn": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer": {
+    "type": "schema"
+  },
+  "data.certherder_issuer.acme": {
+    "type": "nested SINGLE",
+    "computed": true
+  },
+  "data.certherder_issuer.acme.contact_email": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer.acme.directory_url": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer.acme.eab_key_id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer.builtin": {
+    "type": "nested SINGLE",
+    "computed": true
+  },
+  "data.certherder_issuer.builtin.crl_base_url": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer.id": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_issuer.name": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_issuer.type": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer.vault_pki": {
+    "type": "nested SINGLE",
+    "computed": true
+  },
+  "data.certherder_issuer.vault_pki.address": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer.vault_pki.auth": {
+    "type": "nested SINGLE",
+    "computed": true
+  },
+  "data.certherder_issuer.vault_pki.auth.method": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer.vault_pki.auth.mount": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer.vault_pki.auth.role_id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer.vault_pki.ca_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer.vault_pki.mount": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer.vault_pki.namespace": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_issuer.vault_pki.role": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_profile": {
+    "type": "schema"
+  },
+  "data.certherder_profile.id": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_profile.key_type": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_profile.lifetime_seconds": {
+    "type": "tftypes.Number",
+    "computed": true
+  },
+  "data.certherder_profile.name": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "data.certherder_profile.name_patterns": {
+    "type": "tftypes.Set[tftypes.String]",
+    "computed": true
+  },
+  "data.certherder_profile.renewal_lead_seconds": {
+    "type": "tftypes.Number",
+    "computed": true
+  },
+  "data.certherder_profile.reuse_key": {
+    "type": "tftypes.Bool",
+    "computed": true
+  },
+  "data.certherder_profile.usage": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_trust_bundle": {
+    "type": "schema"
+  },
+  "data.certherder_trust_bundle.issuer_id": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "data.certherder_trust_bundle.pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_version": {
+    "type": "schema"
+  },
+  "data.certherder_version.api_version": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "data.certherder_version.version": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "ephemeral.certherder_certificate_private_key": {
+    "type": "schema"
+  },
+  "ephemeral.certherder_certificate_private_key.certificate_id": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "ephemeral.certherder_certificate_private_key.certificate_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "ephemeral.certherder_certificate_private_key.chain_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "ephemeral.certherder_certificate_private_key.private_key_pem": {
+    "type": "tftypes.String",
+    "computed": true,
+    "sensitive": true
+  },
+  "ephemeral.certherder_certificate_private_key.version_id": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "provider.api_key": {
+    "type": "tftypes.String",
+    "optional": true,
+    "sensitive": true
+  },
+  "provider.ca_pem": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "provider.insecure": {
+    "type": "tftypes.Bool",
+    "optional": true
+  },
+  "provider.max_retries": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "provider.request_timeout": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "provider.url": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_authority": {
+    "type": "schema"
+  },
+  "resource.certherder_authority.activate": {
+    "type": "tftypes.Bool",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_authority.certificate_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_authority.chain_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_authority.client_only": {
+    "type": "tftypes.Bool",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_authority.common_name": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_authority.country": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_authority.crl_url": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_authority.csr_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_authority.force_destroy": {
+    "type": "tftypes.Bool",
+    "optional": true
+  },
+  "resource.certherder_authority.id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_authority.issuer_id": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_authority.key_type": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_authority.lifetime_seconds": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "resource.certherder_authority.method": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_authority.not_after": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_authority.not_before": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_authority.organization": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_authority.permitted_dns_names": {
+    "type": "tftypes.Set[tftypes.String]",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_authority.private_key_pem_wo": {
+    "type": "tftypes.String",
+    "optional": true,
+    "sensitive": true,
+    "write_only": true
+  },
+  "resource.certherder_authority.private_key_pem_wo_version": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "resource.certherder_authority.root_lifetime_seconds": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "resource.certherder_authority.same_root_as": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_authority.signed_certificate_pem": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_authority.state": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_certificate": {
+    "type": "schema"
+  },
+  "resource.certherder_certificate.acme_provider": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_certificate.certificate_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_certificate.chain_pem": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_certificate.challenge_type": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_certificate.consumer_id": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_certificate.custom_acme_url": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_certificate.destination_ids": {
+    "type": "tftypes.Set[tftypes.String]",
+    "optional": true
+  },
+  "resource.certherder_certificate.domains": {
+    "type": "tftypes.List[tftypes.String]",
+    "required": true
+  },
+  "resource.certherder_certificate.fingerprint": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_certificate.id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_certificate.issuer_id": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_certificate.key_exposed": {
+    "type": "tftypes.Bool",
+    "computed": true
+  },
+  "resource.certherder_certificate.metadata": {
+    "type": "tftypes.Map[tftypes.String]",
+    "optional": true
+  },
+  "resource.certherder_certificate.name": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_certificate.not_after": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_certificate.not_before": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_certificate.profile_id": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_certificate.provider_kind": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_certificate.renewal_enabled": {
+    "type": "tftypes.Bool",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_certificate.renewal_lead_seconds": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "resource.certherder_certificate.sequence": {
+    "type": "tftypes.Number",
+    "computed": true
+  },
+  "resource.certherder_certificate.serial": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_certificate.status": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_certificate.sunset_at": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_certificate.timeouts": {
+    "type": "nested SINGLE",
+    "optional": true
+  },
+  "resource.certherder_certificate.timeouts.create": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_certificate.timeouts.delete": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_certificate.timeouts.update": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_certificate.version_id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_certificate.wait_for_issue": {
+    "type": "tftypes.Bool",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_consumer": {
+    "type": "schema"
+  },
+  "resource.certherder_consumer.id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_consumer.issuer_ids": {
+    "type": "tftypes.Set[tftypes.String]",
+    "optional": true
+  },
+  "resource.certherder_consumer.name": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_consumer.name_patterns": {
+    "type": "tftypes.Set[tftypes.String]",
+    "required": true
+  },
+  "resource.certherder_consumer.profile_ids": {
+    "type": "tftypes.Set[tftypes.String]",
+    "optional": true
+  },
+  "resource.certherder_credential": {
+    "type": "schema"
+  },
+  "resource.certherder_credential.consumer_id": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_credential.delete_on_destroy": {
+    "type": "tftypes.Bool",
+    "optional": true
+  },
+  "resource.certherder_credential.expires_at": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_credential.id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_credential.key_id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_credential.name": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_credential.role": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_credential.secret_wo": {
+    "type": "tftypes.String",
+    "required": true,
+    "sensitive": true,
+    "write_only": true
+  },
+  "resource.certherder_credential.secret_wo_version": {
+    "type": "tftypes.Number",
+    "required": true
+  },
+  "resource.certherder_destination": {
+    "type": "schema"
+  },
+  "resource.certherder_destination.id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_destination.name": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_destination.vault_kv": {
+    "type": "nested SINGLE",
+    "required": true
+  },
+  "resource.certherder_destination.vault_kv.address": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_destination.vault_kv.auth": {
+    "type": "nested SINGLE",
+    "required": true
+  },
+  "resource.certherder_destination.vault_kv.auth.method": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_destination.vault_kv.auth.mount": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_destination.vault_kv.auth.role_id": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_destination.vault_kv.auth.secret_id_wo": {
+    "type": "tftypes.String",
+    "optional": true,
+    "sensitive": true,
+    "write_only": true
+  },
+  "resource.certherder_destination.vault_kv.auth.secret_id_wo_version": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "resource.certherder_destination.vault_kv.auth.token_wo": {
+    "type": "tftypes.String",
+    "optional": true,
+    "sensitive": true,
+    "write_only": true
+  },
+  "resource.certherder_destination.vault_kv.auth.token_wo_version": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "resource.certherder_destination.vault_kv.ca_pem": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_destination.vault_kv.mount": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_destination.vault_kv.namespace": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_destination.vault_kv.path_template": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_dns_zone": {
+    "type": "schema"
+  },
+  "resource.certherder_dns_zone.dns_provider": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_dns_zone.domain": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_dns_zone.hosted_zone_id": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_dns_zone.id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_dns_zone.region": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_dns_zone.role_arn": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_issuer": {
+    "type": "schema"
+  },
+  "resource.certherder_issuer.acme": {
+    "type": "nested SINGLE",
+    "optional": true
+  },
+  "resource.certherder_issuer.acme.contact_email": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_issuer.acme.directory_url": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_issuer.acme.eab_hmac_wo": {
+    "type": "tftypes.String",
+    "optional": true,
+    "sensitive": true,
+    "write_only": true
+  },
+  "resource.certherder_issuer.acme.eab_hmac_wo_version": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "resource.certherder_issuer.acme.eab_key_id": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_issuer.builtin": {
+    "type": "nested SINGLE",
+    "optional": true
+  },
+  "resource.certherder_issuer.builtin.crl_base_url": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_issuer.force_destroy": {
+    "type": "tftypes.Bool",
+    "optional": true
+  },
+  "resource.certherder_issuer.id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_issuer.name": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_issuer.type": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_issuer.vault_pki": {
+    "type": "nested SINGLE",
+    "optional": true
+  },
+  "resource.certherder_issuer.vault_pki.address": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_issuer.vault_pki.auth": {
+    "type": "nested SINGLE",
+    "required": true
+  },
+  "resource.certherder_issuer.vault_pki.auth.method": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_issuer.vault_pki.auth.mount": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_issuer.vault_pki.auth.role_id": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_issuer.vault_pki.auth.secret_id_wo": {
+    "type": "tftypes.String",
+    "optional": true,
+    "sensitive": true,
+    "write_only": true
+  },
+  "resource.certherder_issuer.vault_pki.auth.secret_id_wo_version": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "resource.certherder_issuer.vault_pki.auth.token_wo": {
+    "type": "tftypes.String",
+    "optional": true,
+    "sensitive": true,
+    "write_only": true
+  },
+  "resource.certherder_issuer.vault_pki.auth.token_wo_version": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "resource.certherder_issuer.vault_pki.ca_pem": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_issuer.vault_pki.mount": {
+    "type": "tftypes.String",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_issuer.vault_pki.namespace": {
+    "type": "tftypes.String",
+    "optional": true
+  },
+  "resource.certherder_issuer.vault_pki.role": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_profile": {
+    "type": "schema"
+  },
+  "resource.certherder_profile.id": {
+    "type": "tftypes.String",
+    "computed": true
+  },
+  "resource.certherder_profile.key_type": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_profile.lifetime_seconds": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "resource.certherder_profile.name": {
+    "type": "tftypes.String",
+    "required": true
+  },
+  "resource.certherder_profile.name_patterns": {
+    "type": "tftypes.Set[tftypes.String]",
+    "required": true
+  },
+  "resource.certherder_profile.renewal_lead_seconds": {
+    "type": "tftypes.Number",
+    "optional": true
+  },
+  "resource.certherder_profile.reuse_key": {
+    "type": "tftypes.Bool",
+    "optional": true,
+    "computed": true
+  },
+  "resource.certherder_profile.usage": {
+    "type": "tftypes.String",
+    "required": true
+  }
+}

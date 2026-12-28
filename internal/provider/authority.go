@@ -484,7 +484,7 @@ func (m *authorityModel) replacing(state *authorityModel, imported bool) []strin
 		{"same_root_as", m.SameRootAs, state.SameRootAs},
 		{"private_key_pem_wo_version", m.PrivateKeyPEMWOVersion, state.PrivateKeyPEMWOVersion},
 	} {
-		if !a.planned.Equal(a.before) && !(imported && a.before.IsNull()) {
+		if !a.planned.Equal(a.before) && (!imported || !a.before.IsNull()) {
 			out = append(out, a.name)
 		}
 	}
