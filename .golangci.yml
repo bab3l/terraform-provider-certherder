@@ -1,0 +1,28 @@
+version: "2"
+
+linters:
+  enable:
+    - copyloopvar
+    - errorlint
+    - gosec
+    - misspell
+    - nilerr
+    - noctx
+    - predeclared
+    - revive
+    - unconvert
+    - unparam
+  exclusions:
+    rules:
+      # The tests run terraform and go, and read the files that these wrote.
+      - path: _test\.go
+        linters: [gosec]
+        text: "G(204|304|702|122|703|704)"
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+formatters:
+  enable:
+    - gofmt

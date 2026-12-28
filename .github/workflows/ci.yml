@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# One job, and only the newest run of a branch: Actions minutes cost money.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+      - name: Vet and test, with the schema guard
+        run: |
+          go vet ./...
+          go test -race ./...
+      - name: Tidy modules and generated documentation
+        run: |
+          go mod tidy
+          go generate ./...
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            git diff
+            echo "::error::Run 'go mod tidy' and 'go generate ./...', and commit the result."
+            exit 1
+          fi
+      - name: Validate the examples
+        run: scripts/examples.sh
+      - uses: golangci/golangci-lint-action@v10.0.0 # no floating v10 tag yet
+        with:
+          version: v2.16.0
