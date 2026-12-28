@@ -14,6 +14,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	certherder "github.com/bab3l/go-cert-herder"
 )
@@ -102,7 +103,8 @@ data "certherder_version" "test" {}`
 		importing(certAddress),
 		resource.TestStep{ // no new order
 			Config: full, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(certAddress, plancheck.ResourceActionUpdate)}},
-			Check: all(is(certAddress, "sequence", "1"), is(certAddress, "sunset_at", "2090-01-01T00:00:00+08:00"), is(certAddress, "metadata.team", "web")),
+			Check: all(is(certAddress, "sequence", "1"), is(certAddress, "sunset_at", "2090-01-01T00:00:00+08:00"), is(certAddress, "metadata.team", "web"),
+				delivered("certs/certificate-test/certificate-test")),
 		},
 		noChanges(full),
 		importing(certAddress, "sunset_at"),
@@ -147,6 +149,20 @@ data "certherder_version" "test" {}`
 			Config: names, ConfigPlanChecks: action(certAddress, plancheck.ResourceActionCreate), Check: all(different(certAddress, &id), is(certAddress, "sequence", "1")),
 		},
 	)
+}
+
+// delivered waits until the server has written to Vault, for which it needs the destination's secret.
+func delivered(path string) resource.TestCheckFunc {
+	return func(*terraform.State) error {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		for {
+			_, err := vaultRead(path)
+			if err == nil || !sleep(ctx, 200*time.Millisecond) {
+				return err
+			}
+		}
+	}
 }
 
 func renew(ctx context.Context, c *certherder.Client, id string) error {
@@ -297,10 +313,10 @@ resource "vault_kv_secret_v2" "api" {
 				if err != nil {
 					return err
 				}
-				if b, _ := pem.Decode([]byte(stored["key"])); b == nil {
+				if b, _ := pem.Decode([]byte(stored["key"].(string))); b == nil {
 					return errors.New("no private key in Vault")
 				}
-				if err := equal("certificate", stored["certificate"], certificate); err != nil {
+				if err := equal[any]("certificate", stored["certificate"], certificate); err != nil {
 					return err
 				}
 				api, err := vaultRead("api-key-test")
@@ -308,7 +324,7 @@ resource "vault_kv_secret_v2" "api" {
 					return err
 				}
 				// The random password was made for this apply only, and so the two uses of it must agree.
-				client, err := certherder.New(os.Getenv("CERTHERDER_URL"), api["api_key"])
+				client, err := certherder.New(os.Getenv("CERTHERDER_URL"), api["api_key"].(string))
 				if err != nil {
 					return err
 				}
@@ -319,7 +335,7 @@ resource "vault_kv_secret_v2" "api" {
 	})
 }
 
-func vaultRead(name string) (map[string]string, error) {
+func vaultRead(name string) (map[string]any, error) {
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, os.Getenv("VAULT_ADDR")+"/v1/secret/data/"+name, nil)
 	if err != nil {
 		return nil, err
@@ -336,9 +352,9 @@ func vaultRead(name string) (map[string]string, error) {
 	return decodeVault(resp.Body)
 }
 
-func decodeVault(r io.Reader) (map[string]string, error) {
+func decodeVault(r io.Reader) (map[string]any, error) {
 	var out struct {
-		Data struct{ Data map[string]string }
+		Data struct{ Data map[string]any }
 	}
 	err := json.NewDecoder(r).Decode(&out)
 	return out.Data.Data, err
