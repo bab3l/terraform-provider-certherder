@@ -264,17 +264,18 @@ func configured(client *certherder.Client, diags *diag.Diagnostics) bool {
 func (p *certHerderProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		consumers.resource, profiles.resource, issuers.resource, dnsZones.resource, destinations.resource,
-		credentials.resource, newAuthorityResource,
+		credentials.resource, newAuthorityResource, newCertificateResource,
 	}
 }
 
 func (p *certHerderProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		consumers.dataSource, profiles.dataSource, issuers.dataSource, dnsZones.dataSource, destinations.dataSource,
-		credentials.dataSource, authorities.dataSource,
+		credentials.dataSource, authorities.dataSource, certificates.dataSource,
+		newTrustBundleDataSource, newVersionDataSource,
 	}
 }
 
 func (p *certHerderProvider) EphemeralResources(context.Context) []func() ephemeral.EphemeralResource {
-	return nil
+	return []func() ephemeral.EphemeralResource{newPrivateKeyEphemeral}
 }
