@@ -2,6 +2,10 @@ version: 2
 
 project_name: terraform-provider-certherder
 
+before:
+  hooks:
+    - scripts/licenses.sh
+
 builds:
   - env:
       - CGO_ENABLED=0
@@ -24,6 +28,11 @@ archives:
   - formats:
       - zip
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+      - licenses/**/*
 
 # The names are those that the Terraform registry expects.
 checksum:

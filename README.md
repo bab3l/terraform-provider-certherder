@@ -13,7 +13,7 @@ terraform {
 }
 
 provider "certherder" {
-  url = "https://certs.example.com" # and the environment variable CERTHERDER_API_KEY
+  url = "https://certs.example.com" # and the environment variable CERT_HERDER_API_KEY
 }
 
 resource "certherder_issuer" "internal" {
@@ -44,9 +44,12 @@ The [documentation](docs/index.md) describes each resource, with examples. The
 
 An older server is refused. A newer one gives a warning, because the provider was not tested with it.
 
+**API key:** it belongs to one tenant. With a key of another tenant, all objects look deleted, and Terraform plans to
+create them again.
+
 **Secrets:** passwords, tokens and private keys are never in the plan or the state. You pass them in write-only
 arguments, whose names end in `_wo`, each with a version that you change to send the secret again. Private keys of
 certificates are read with an ephemeral resource.
 
 To work on the provider, see [CONTRIBUTING.md](CONTRIBUTING.md). The licence is the
-[Mozilla Public License 2.0](LICENSE.MPL2).
+[Mozilla Public License 2.0](LICENSE).
