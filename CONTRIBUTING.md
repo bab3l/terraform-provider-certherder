@@ -2,20 +2,6 @@
 
 You need Go 1.26 or later, Terraform 1.11 or later, Docker for the acceptance tests, and golangci-lint 2.16.
 
-## The client library
-
-The provider uses [go-cert-herder](https://github.com/bab3l/go-cert-herder). Until that has a release, `go.mod` replaces
-it with the folder `../go-cert-herder`, so check it out next to this repository. In a container, mount it next to the
-folder with this repository: with that at `/src`, the library belongs at `/go-cert-herder`.
-
-Before the first release, remove the line from `go.mod`:
-
-```sh
-go mod edit -dropreplace github.com/bab3l/go-cert-herder
-go get github.com/bab3l/go-cert-herder@v0.3.0 # the released version
-go mod tidy
-```
-
 ## Checks
 
 ```sh
@@ -30,8 +16,6 @@ DB=postgres scripts/acceptance.sh
 
 `scripts/acceptance.sh` starts everything and removes it afterwards. `CERT_HERDER_IMAGE` selects the server's image, and
 `ACC_RUN=TestAccConsumer` the tests. Without Go on the machine, it runs the tests in a container.
-If you cannot read the released image, build one from the server's repository with `docker build`. On GitHub, the package
-settings of the image must give this repository read access while it is private.
 
 ## How it is built
 

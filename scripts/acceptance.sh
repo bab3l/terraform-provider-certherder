@@ -95,7 +95,6 @@ if command -v go >/dev/null; then
 	"${test[@]}"
 	exit
 fi
-library=$(realpath ../go-cert-herder)
 caches=()
 [[ -n "${GOCACHE:-}" ]] && caches+=(-v "$GOCACHE:/gocache" -e GOCACHE=/gocache)
 [[ -n "${GOMODCACHE:-}" ]] && caches+=(-v "$GOMODCACHE:/gomod" -e GOMODCACHE=/gomod)
@@ -103,4 +102,4 @@ CERT_HERDER_URL=http://server:8080 VAULT_ADDR=http://vault:8200 \
 	docker run --rm --init --network "$name" --name "$name-tests" -u "$(id -u):$(id -g)" -e HOME=/tmp -e GOFLAGS=-buildvcs=false "${caches[@]}" \
 	-e TF_ACC -e TF_ACC_TERRAFORM_PATH=/usr/local/bin/terraform -v "$TF_ACC_TERRAFORM_PATH:/usr/local/bin/terraform:ro" -e CHECKPOINT_DISABLE \
 	-e CERT_HERDER_URL -e CERT_HERDER_API_KEY -e VAULT_ADDR -e VAULT_TOKEN -e ACC_VAULT_ROLE_ID -e ACC_VAULT_SECRET_ID \
-	-v "$PWD:/src" -v "$library:/go-cert-herder:ro" -w /src golang:1.27 "${test[@]}"
+	-v "$PWD:/src" -w /src golang:1.27 "${test[@]}"

@@ -87,7 +87,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-// Until the library is released: a checkout next to this one.
-replace github.com/bab3l/go-cert-herder => ../go-cert-herder
-
 tool github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs

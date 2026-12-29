@@ -19,7 +19,7 @@ for os in linux darwin windows freebsd; do
 	GOOS=$os "$work/go-licenses" save . --ignore="$(go list -m)" --save_path="$work/$os"
 	# It saves the whole source of MPL modules. The licence asks only to say where that is: see SOURCES.
 	(cd "$work/$os" && find . -type f | grep -iE '/(licen[sc]e|copying|notice|copyright|patents)[^/]*$' | tar cf - -T -) | tar xf - -C licenses
-	GOOS=$os go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{with .Replace}}{{.Version}}{{else}}{{.Version}}{{end}}{{end}}{{end}}' .
+	GOOS=$os go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}' .
 done | awk 'NF == 2' | sort -u >"$work/modules"
 cp "$(go env GOROOT)/LICENSE" licenses/go/LICENSE
 {
