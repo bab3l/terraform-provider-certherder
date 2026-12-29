@@ -32,6 +32,7 @@ archives:
       - LICENSE
       - README.md
       - CHANGELOG.md
+      - licenses/*
       - licenses/**/*
 
 # The names are those that the Terraform registry expects.
