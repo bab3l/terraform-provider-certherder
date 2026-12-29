@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -240,4 +241,123 @@ resource "certherder_authority" "test" {
 		resource.TestStep{Config: config, Check: all(withID(address, func(v string) error { return equal("ID", v, o.Id) }), is(address, "method", "generate"))},
 		noChanges(config),
 	)
+}
+
+// The guide to the internal CA, step by step, up to the removal of the old CA. The CA that signs is never replaced.
+func TestAccAuthorityRotation(t *testing.T) {
+	accClient(t)
+	for name, shared := range map[string]bool{"own root": false, "same root": true} {
+		t.Run(name, func(t *testing.T) {
+			const older, newer = "certherder_authority.ca_2027", "certherder_authority.ca_2029"
+			cn := "Rotation " + name
+			first := func(force string) string {
+				return `
+resource "certherder_authority" "ca_2027" {
+  issuer_id        = certherder_issuer.test.id
+  method           = "generate"
+  common_name      = "` + cn + ` 2027"
+  lifetime_seconds = 86400
+  activate         = true
+  ` + force + `
+}`
+			}
+			second := func(more string) string {
+				return builtinIssuer("rotation-"+strings.ReplaceAll(name, " ", "-")) + `
+resource "certherder_authority" "ca_2029" {
+  issuer_id     = certherder_issuer.test.id
+  method        = "generate"
+  common_name   = "` + cn + ` 2029"
+  key_type      = "ec256"
+  force_destroy = true
+  ` + more + `
+}`
+			}
+			root := `lifetime_seconds = 864000`
+			if shared {
+				root = "same_root_as = certherder_authority.ca_2027.id\n  " + root
+			}
+			var id string
+			same := withID(newer, func(v string) error { return equal("ID of the new CA", v, id) })
+			activated := second(root+"\n  activate = true") + first("")
+			steps := []resource.TestStep{
+				{Config: second(root) + first(""), Check: all(remember(newer, &id), is(older, "state", "active"), is(newer, "state", "ready"))},
+				{Config: activated, Check: all(same, is(newer, "state", "active"))},
+				{Config: activated, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}, Check: is(older, "state", "retired")},
+			}
+			alone := second("activate = true") // without the arguments that were for its creation
+			if !shared {
+				steps = append(steps,
+					resource.TestStep{Config: second(root + "\n  activate = true"), ExpectError: matching(`key\s+of\s+its\s+root`)},
+					resource.TestStep{Config: second(root+"\n  activate = true") + first("force_destroy = true")},
+				)
+			}
+			steps = append(steps,
+				resource.TestStep{
+					Config: alone, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(newer, plancheck.ResourceActionUpdate), plancheck.ExpectResourceAction(older, plancheck.ResourceActionDestroy),
+					}},
+					Check: all(same, is(newer, "state", "active"), noAttr(newer, "same_root_as"), noAttr(newer, "lifetime_seconds")),
+				},
+				noChanges(alone),
+				resource.TestStep{ // the default is for new CAs
+					Config: strings.Replace(alone, `key_type      = "ec256"`, "", 1), ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
+				},
+			)
+			acceptance(t, steps...)
+		})
+	}
+}
+
+// A retired CA is imported with activate = true: that is no reason for an error, or for a change that never ends.
+func TestAccAuthorityAdoptRetired(t *testing.T) {
+	c := accClient(t)
+	ctx := t.Context()
+	issuer, _, err := c.IssuersAPI.CreateIssuer(ctx).IssuerInput(certherder.IssuerInput{
+		Name: "adopt-retired", Type: certherder.ISSUERTYPE_BUILTIN, Config: &certherder.IssuerConfig{},
+	}).Execute()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var retiredID, activeID string
+	for _, name := range []string{"Retired 1", "Retired 2"} {
+		active := true
+		o, _, err := c.BuiltInCAAPI.CreateAuthority(ctx, issuer.Id).AuthorityInput(certherder.AuthorityInput{
+			Method: certherder.AUTHORITYMETHOD_GENERATE, Subject: &certherder.AuthoritySubject{CommonName: name}, Activate: &active,
+		}).Execute()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if retiredID == "" {
+			retiredID = o.Id
+		}
+		activeID = o.Id
+	}
+	w := newWorkspace(t, fmt.Sprintf(`
+import {
+  to = certherder_issuer.test
+  id = %q
+}
+import {
+  to = certherder_authority.test
+  id = "%s/%s"
+}
+resource "certherder_authority" "test" {
+  issuer_id     = certherder_issuer.test.id
+  method        = "generate"
+  common_name   = "Retired 1"
+  activate      = true
+  force_destroy = true
+}`, issuer.Id, issuer.Id, retiredID)+strings.ReplaceAll(builtinIssuer("adopt-retired"), `{ crl_base_url = "http://crl.test" }`, "{}"))
+	t.Cleanup(func() { // it would keep the issuer
+		if _, err := c.BuiltInCAAPI.DeleteAuthority(context.Background(), issuer.Id, activeID).Force(true).Execute(); err != nil {
+			t.Error(err)
+		}
+	})
+	if out := w.must("apply", "-auto-approve", "-no-color"); !strings.Contains(out, "Warning: A retired CA cannot be activated") {
+		t.Errorf("no warning:\n%s", out)
+	}
+	if got := w.id("certherder_authority.test"); got != retiredID {
+		t.Errorf("the state has %s, not %s", got, retiredID)
+	}
+	w.unchanged()
 }

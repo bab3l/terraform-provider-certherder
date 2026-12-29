@@ -24,8 +24,9 @@ type object[M, O any] struct {
 	schema func(context.Context) schema.Schema
 
 	// create and update get the configuration too, which alone has write-only values. If they return an object
-	// with an error, something was done, and the object is kept in the state.
-	create func(ctx context.Context, c *certherder.Client, plan, config *M) (*O, error)
+	// with an error, something was done, and the object is kept in the state. key is the Idempotency-Key for
+	// create, which is called again with the same one if the answer got lost.
+	create func(ctx context.Context, c *certherder.Client, key string, plan, config *M) (*O, error)
 	update func(ctx context.Context, c *certherder.Client, plan, config, state *M, revision *int64) (*O, error)
 	read   func(ctx context.Context, c *certherder.Client, m *M) (*O, error)
 	remove func(ctx context.Context, c *certherder.Client, m *M) error
@@ -33,6 +34,8 @@ type object[M, O any] struct {
 	set func(m *M, o *O)
 	// revision is nil for objects without one.
 	revision func(*O) int64
+	// warnings, if set, are shown at each refresh.
+	warnings func(*O) diag.Diagnostics
 	// updated, if set, changes the state after an update that succeeded.
 	updated func(plan, state *M)
 
@@ -77,12 +80,12 @@ func (r *objectResource[M, O]) Create(ctx context.Context, req resource.CreateRe
 	if resp.Diagnostics.HasError() || !configured(r.client, &resp.Diagnostics) {
 		return
 	}
-	o, err := r.create(ctx, r.client, &plan, &config)
+	o, err := creating(ctx, func(ctx context.Context, key string) (*O, error) { return r.create(ctx, r.client, key, &plan, &config) })
 	if o != nil {
 		r.store(ctx, &plan, o, &resp.State, resp.Private, &resp.Diagnostics)
 	}
 	if err != nil {
-		resp.Diagnostics.Append(failure("create the "+r.title, err))
+		resp.Diagnostics.Append(r.notCreated(ctx, req, err))
 	}
 }
 
@@ -100,6 +103,9 @@ func (r *objectResource[M, O]) Read(ctx context.Context, req resource.ReadReques
 		resp.Diagnostics.Append(failure("read the "+r.title, err))
 	default:
 		r.store(ctx, &state, o, &resp.State, resp.Private, &resp.Diagnostics)
+		if r.warnings != nil {
+			resp.Diagnostics.Append(r.warnings(o)...)
+		}
 	}
 }
 
@@ -124,7 +130,7 @@ func (r *objectResource[M, O]) Update(ctx context.Context, req resource.UpdateRe
 		resp.Diagnostics.Append(resp.Private.SetKey(ctx, importedKey, nil)...)
 	}
 	if err != nil {
-		resp.Diagnostics.Append(failure("update the "+r.title, err))
+		resp.Diagnostics.Append(failure("update the "+r.title, err, secretsIn(req.Config.Raw)...))
 	}
 }
 

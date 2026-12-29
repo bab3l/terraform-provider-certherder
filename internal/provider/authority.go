@@ -8,12 +8,15 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -50,13 +53,14 @@ type authorityModel struct {
 	NotBefore      types.String `tfsdk:"not_before"`
 	NotAfter       types.String `tfsdk:"not_after"`
 	CRLURL         types.String `tfsdk:"crl_url"`
+	RevokedAt      types.String `tfsdk:"revoked_at"`
 }
 
 // authorities is the object part. What a change of the configuration means is in [authorityResource].
 var authorities = &object[authorityModel, certherder.Authority]{
 	name: "authority", title: "CA",
 	schema: authoritySchema,
-	create: func(ctx context.Context, c *certherder.Client, plan, config *authorityModel) (*certherder.Authority, error) {
+	create: func(ctx context.Context, c *certherder.Client, key string, plan, config *authorityModel) (*certherder.Authority, error) {
 		in := certherder.AuthorityInput{Method: certherder.AuthorityMethod(plan.Method.ValueString())}
 		if in.Method == certherder.AUTHORITYMETHOD_IMPORT {
 			in.CertificatePem, in.PrivateKeyPem = plan.SignedCertificatePEM.ValueStringPointer(), config.PrivateKeyPEMWO.ValueStringPointer()
@@ -76,10 +80,11 @@ var authorities = &object[authorityModel, certherder.Authority]{
 		if in.Method != certherder.AUTHORITYMETHOD_CSR {
 			in.Activate = plan.Activate.ValueBoolPointer()
 		}
-		o, _, err := c.BuiltInCAAPI.CreateAuthority(ctx, plan.IssuerID.ValueString()).AuthorityInput(in).IdempotencyKey(certherder.NewIdempotencyKey()).Execute()
+		o, _, err := c.BuiltInCAAPI.CreateAuthority(ctx, plan.IssuerID.ValueString()).AuthorityInput(in).IdempotencyKey(key).Execute()
 		if err != nil || in.Method != certherder.AUTHORITYMETHOD_CSR || plan.SignedCertificatePEM.IsNull() {
 			return o, err
 		}
+		plan.ID = types.StringValue(o.Id)
 		done, err := finishAuthority(ctx, c, plan, &authorityModel{})
 		if done == nil {
 			plan.SignedCertificatePEM = types.StringNull()
@@ -104,6 +109,14 @@ var authorities = &object[authorityModel, certherder.Authority]{
 	},
 	set:     (*authorityModel).set,
 	updated: (*authorityModel).keepFacts,
+	warnings: func(o *certherder.Authority) (diags diag.Diagnostics) {
+		if o.RevokedAt != nil {
+			diags.AddWarning("A CA was revoked", fmt.Sprintf("The CA %s of the issuer %s was revoked at %s. It signs nothing any more, and nothing should trust "+
+				"what it signed. If it was the one that signs, add another certherder_authority with activate = true. Then remove this one.",
+				o.Id, o.IssuerId, o.RevokedAt.Format(time.RFC3339)))
+		}
+		return diags
+	},
 	lookup: lookup[certherder.Authority]{
 		how:      "with the given `id`, or else the one that signs now",
 		required: []string{"issuer_id"},
@@ -165,11 +178,12 @@ func authoritySchema(context.Context) schema.Schema {
 			Optional: true, Computed: true, Validators: []validator.String{stringvalidator.OneOf("ec256", "ec384")},
 			MarkdownDescription: "`ec256` or `ec384`. For `generate` and `csr`, where the default is `ec384`.",
 		},
-		"lifetime_seconds":      secondsAttribute("How long the CA is valid. For `generate`. Default: 5 years."),
-		"root_lifetime_seconds": secondsAttribute("How long the new root is valid. For `generate` without `same_root_as`. Default: 20 years."),
+		"lifetime_seconds":      secondsAttribute("How long the CA is valid. For `generate`. Default: 5 years. Changing it replaces the CA, removing it does not."),
+		"root_lifetime_seconds": secondsAttribute("How long the new root is valid. For `generate` without `same_root_as`. Default: 20 years. Changing it replaces the CA, removing it does not."),
 		"same_root_as": schema.StringAttribute{
 			Optional: true, Validators: []validator.String{uuidText},
-			MarkdownDescription: "ID of another CA of the issuer whose root signs this one too. For `generate`. cert-herder must still have the root's key.",
+			MarkdownDescription: "ID of another CA of the issuer whose root signs this one too. For `generate`. cert-herder must still have the root's key. " +
+				"Remove this argument together with the other CA's resource, which does not replace this CA.",
 		},
 		"permitted_dns_names": schema.SetAttribute{
 			Optional: true, Computed: true, ElementType: types.StringType,
@@ -187,7 +201,8 @@ func authoritySchema(context.Context) schema.Schema {
 		"activate": schema.BoolAttribute{
 			Optional: true, Computed: true, Default: booldefault.StaticBool(false),
 			MarkdownDescription: "Make this the CA that signs, as soon as it has a certificate. The one that signed until then is retired: it signs only revocation lists, and " +
-				"its `activate` may stay `true`. `false` does not end an activation; activate another CA for that. Default: `false`.",
+				"its `activate` may stay `true`. **If two CAs of an issuer are activated in one apply, it is chance which one signs in the end.** " +
+				"Put `depends_on` with the older one on the newer. `false` does not end an activation; activate another CA for that. Default: `false`.",
 		},
 		"force_destroy": forceDestroyAttribute("Destroy the CA even if it is active, has unexpired certificates, was imported, or has a root whose key was never exported. " +
 			"What it signed cannot be revoked after that."),
@@ -199,6 +214,7 @@ func authoritySchema(context.Context) schema.Schema {
 		"not_before":      computed("Start of the CA's validity."),
 		"not_after":       computed("When the CA expires."),
 		"crl_url":         computed("Address of its revocation list."),
+		"revoked_at":      computed("When the CA was revoked. Terraform warns about it at each refresh."),
 	}
 	secretAttributes(attributes, "private_key_pem_wo", "The CA's private key, in PEM without a password. Required for `import`.")
 	version := attributes["private_key_pem_wo_version"].(schema.Int64Attribute)
@@ -218,6 +234,8 @@ func getAuthority(ctx context.Context, c *certherder.Client, issuer, id string) 
 	return o, err
 }
 
+const retired = string(certherder.AUTHORITYSTATE_RETIRED)
+
 // finishAuthority gives a pending CA its certificate, and activates it, as far as plan asks for it and state
 // does not have it. It returns no CA if nothing was done.
 func finishAuthority(ctx context.Context, c *certherder.Client, plan, state *authorityModel) (*certherder.Authority, error) {
@@ -226,7 +244,8 @@ func finishAuthority(ctx context.Context, c *certherder.Client, plan, state *aut
 	if err != nil {
 		return nil, err
 	}
-	activate := plan.Activate.ValueBool() && !state.Activate.ValueBool()
+	// A retired CA stays retired, about which ModifyPlan warns.
+	activate := plan.Activate.ValueBool() && !state.Activate.ValueBool() && state.State.ValueString() != retired
 	if signed := plan.SignedCertificatePEM.ValueString(); signed != "" && state.SignedCertificatePEM.IsNull() {
 		if o.State == certherder.AUTHORITYSTATE_PENDING {
 			o, _, err = c.BuiltInCAAPI.CompleteAuthority(ctx, issuer, id).AuthorityCertificateInput(certherder.AuthorityCertificateInput{CertificatePem: signed}).Execute()
@@ -268,10 +287,11 @@ func blocks(text string) [][]byte {
 func samePEM(a, b string) bool { return slices.EqualFunc(blocks(a), blocks(b), bytes.Equal) }
 
 func (m *authorityModel) set(o *certherder.Authority) {
-	m.ID = types.StringValue(o.Id)
+	m.ID, m.IssuerID = types.StringValue(o.Id), types.StringValue(o.IssuerId)
 	m.State, m.CSRPEM = text(&o.State), text(o.CsrPem)
 	m.CertificatePEM, m.ChainPEM, m.CRLURL = text(o.CertificatePem), text(o.ChainPem), text(o.CrlUrl)
 	m.NotBefore, m.NotAfter = sameTime(m.NotBefore, o.NotBefore), sameTime(m.NotAfter, o.NotAfter)
+	m.RevokedAt = sameTime(m.RevokedAt, o.RevokedAt)
 	m.PermittedDNSNames = setOf(types.SetNull(types.StringType), o.PermittedDnsNames)
 	m.ClientOnly = types.BoolValue(o.ClientOnly)
 	switch {
@@ -316,7 +336,7 @@ func identity(o *certherder.Authority) (name pkix.Name, keyType types.String) {
 
 // facts are the computed attributes that change without Terraform, or while it finishes the CA.
 func (m *authorityModel) facts() []*types.String {
-	return []*types.String{&m.State, &m.CSRPEM, &m.CertificatePEM, &m.ChainPEM, &m.NotBefore, &m.NotAfter, &m.CRLURL}
+	return []*types.String{&m.State, &m.CSRPEM, &m.CertificatePEM, &m.ChainPEM, &m.NotBefore, &m.NotAfter, &m.CRLURL, &m.RevokedAt}
 }
 
 // keepFacts puts the planned facts in the new state. Meanwhile another CA may have been activated, for
@@ -400,6 +420,11 @@ func (r *authorityResource) ModifyPlan(ctx context.Context, req resource.ModifyP
 	plan.fillIn(&config, state, completing)
 	if state != nil {
 		activating := plan.Activate.IsUnknown() || plan.Activate.ValueBool() && !state.Activate.ValueBool()
+		if activating && state.State.ValueString() == retired {
+			activating = false
+			resp.Diagnostics.AddAttributeWarning(path.Root("activate"), "A retired CA cannot be activated",
+				"This CA is retired, and stays so: activate does nothing for it. Another CA signs.")
+		}
 		for i, planned := range plan.facts() {
 			*planned = *state.facts()[i]
 			if completing || activating && planned == &plan.State {
@@ -425,6 +450,10 @@ func (m *authorityModel) fillIn(config, state *authorityModel, completing bool) 
 			PermittedDNSNames: types.SetUnknown(types.StringType), ClientOnly: types.BoolUnknown(),
 		}
 	}
+	keyType := types.StringValue("ec384")
+	if state != nil && !state.KeyType.IsNull() {
+		keyType = state.KeyType // the default is for new CAs
+	}
 	for _, a := range []struct {
 		planned           *types.String
 		config, otherwise types.String
@@ -433,7 +462,7 @@ func (m *authorityModel) fillIn(config, state *authorityModel, completing bool) 
 		{&m.CommonName, config.CommonName, from.CommonName, types.StringNull()},
 		{&m.Organization, config.Organization, from.Organization, types.StringNull()},
 		{&m.Country, config.Country, from.Country, types.StringNull()},
-		{&m.KeyType, config.KeyType, from.KeyType, types.StringValue("ec384")},
+		{&m.KeyType, config.KeyType, from.KeyType, keyType},
 	} {
 		switch {
 		case !a.config.IsNull():
@@ -465,6 +494,10 @@ func (m *authorityModel) fillIn(config, state *authorityModel, completing bool) 
 	}
 }
 
+// onlyForCreation are the arguments that say how to make the CA, and nothing about it later. Removing one, for
+// example because the CA in same_root_as is gone, must not replace the CA.
+var onlyForCreation = []string{"lifetime_seconds", "root_lifetime_seconds", "same_root_as"}
+
 // replacing returns the attributes whose change needs a new CA. After an import, the state lacks the settings
 // that the server does not know, and takes them from the configuration.
 func (m *authorityModel) replacing(state *authorityModel, imported bool) []string {
@@ -484,7 +517,10 @@ func (m *authorityModel) replacing(state *authorityModel, imported bool) []strin
 		{"same_root_as", m.SameRootAs, state.SameRootAs},
 		{"private_key_pem_wo_version", m.PrivateKeyPEMWOVersion, state.PrivateKeyPEMWOVersion},
 	} {
-		if !a.planned.Equal(a.before) && (!imported || !a.before.IsNull()) {
+		switch {
+		case a.planned.Equal(a.before), imported && a.before.IsNull():
+		case a.planned.IsNull() && slices.Contains(onlyForCreation, a.name): // the CA stays as it was made
+		default:
 			out = append(out, a.name)
 		}
 	}

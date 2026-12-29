@@ -68,31 +68,32 @@ func (p *certHerderProvider) Schema(_ context.Context, _ provider.SchemaRequest,
 		Attributes: map[string]schema.Attribute{
 			"url": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "Address of the server, such as `https://certs.example.com`. Required here or as `CERTHERDER_URL`.",
+				MarkdownDescription: "Address of the server, such as `https://certs.example.com`. Required here or as `CERT_HERDER_URL`.",
 			},
 			"api_key": schema.StringAttribute{
 				Optional: true, Sensitive: true,
-				MarkdownDescription: "API key. Most resources need one with the role `admin`. Required here or as `CERTHERDER_API_KEY`.",
+				MarkdownDescription: "API key. Most resources need one with the role `admin`. It belongs to one tenant: with a key of another tenant, all objects look as if someone " +
+					"had deleted them, and Terraform plans to create them again. Required here or as `CERT_HERDER_API_KEY`.",
 			},
 			"insecure": schema.BoolAttribute{
 				Optional: true,
 				MarkdownDescription: "Do not check the server's certificate. Whoever is between Terraform and the server can then read the API key, " +
-					"so prefer `ca_pem`. Environment variable: `CERTHERDER_INSECURE`. Default: `false`.",
+					"so prefer `ca_pem`. Environment variable: `CERT_HERDER_INSECURE`. Default: `false`.",
 			},
 			"ca_pem": schema.StringAttribute{
 				Optional: true,
 				MarkdownDescription: "PEM certificates of CAs to trust for the server, in addition to the system's. " +
-					"Environment variable: `CERTHERDER_CA_PEM`.",
+					"Environment variable: `CERT_HERDER_CA_PEM`.",
 			},
 			"request_timeout": schema.Int64Attribute{
 				Optional: true, Validators: []validator.Int64{int64validator.AtLeast(1)},
 				MarkdownDescription: fmt.Sprintf("Seconds that a request may take, including its retries. "+
-					"Environment variable: `CERTHERDER_REQUEST_TIMEOUT`. Default: `%d`.", defaultTimeout),
+					"Environment variable: `CERT_HERDER_REQUEST_TIMEOUT`. Default: `%d`.", defaultTimeout),
 			},
 			"max_retries": schema.Int64Attribute{
 				Optional: true, Validators: []validator.Int64{int64validator.AtLeast(0)},
 				MarkdownDescription: fmt.Sprintf("How often a request is sent again after a connection error or a temporary failure. "+
-					"Only requests that are safe to repeat are. Environment variable: `CERTHERDER_MAX_RETRIES`. Default: `%d`.", defaultRetries),
+					"Only requests that are safe to repeat are. Environment variable: `CERT_HERDER_MAX_RETRIES`. Default: `%d`.", defaultRetries),
 			},
 		},
 	}
@@ -151,16 +152,16 @@ func (m *providerModel) fromEnvironment(diags *diag.Diagnostics) {
 			return err
 		}
 	}
-	env("CERTHERDER_URL", m.URL.IsNull(), text(&m.URL))
-	env("CERTHERDER_API_KEY", m.APIKey.IsNull(), text(&m.APIKey))
-	env("CERTHERDER_CA_PEM", m.CAPEM.IsNull(), text(&m.CAPEM))
-	env("CERTHERDER_INSECURE", m.Insecure.IsNull(), func(s string) error {
+	env("CERT_HERDER_URL", m.URL.IsNull(), text(&m.URL))
+	env("CERT_HERDER_API_KEY", m.APIKey.IsNull(), text(&m.APIKey))
+	env("CERT_HERDER_CA_PEM", m.CAPEM.IsNull(), text(&m.CAPEM))
+	env("CERT_HERDER_INSECURE", m.Insecure.IsNull(), func(s string) error {
 		b, err := strconv.ParseBool(s)
 		m.Insecure = types.BoolValue(b)
 		return err
 	})
-	env("CERTHERDER_REQUEST_TIMEOUT", m.RequestTimeout.IsNull(), number(&m.RequestTimeout, 1))
-	env("CERTHERDER_MAX_RETRIES", m.MaxRetries.IsNull(), number(&m.MaxRetries, 0))
+	env("CERT_HERDER_REQUEST_TIMEOUT", m.RequestTimeout.IsNull(), number(&m.RequestTimeout, 1))
+	env("CERT_HERDER_MAX_RETRIES", m.MaxRetries.IsNull(), number(&m.MaxRetries, 0))
 	if m.RequestTimeout.IsNull() {
 		m.RequestTimeout = types.Int64Value(defaultTimeout)
 	}
@@ -168,10 +169,10 @@ func (m *providerModel) fromEnvironment(diags *diag.Diagnostics) {
 		m.MaxRetries = types.Int64Value(defaultRetries)
 	}
 	if m.URL.ValueString() == "" {
-		diags.AddAttributeError(path.Root("url"), "Missing server address", "Set url in the provider block, or the environment variable CERTHERDER_URL.")
+		diags.AddAttributeError(path.Root("url"), "Missing server address", "Set url in the provider block, or the environment variable CERT_HERDER_URL.")
 	}
 	if m.APIKey.ValueString() == "" {
-		diags.AddAttributeError(path.Root("api_key"), "Missing API key", "Set api_key in the provider block, or the environment variable CERTHERDER_API_KEY.")
+		diags.AddAttributeError(path.Root("api_key"), "Missing API key", "Set api_key in the provider block, or the environment variable CERT_HERDER_API_KEY.")
 	}
 }
 
@@ -197,9 +198,9 @@ func (m *providerModel) client(version string) (*certherder.Client, error) {
 
 // checkServer refuses servers that lack what the provider needs, and warns about ones it was not tested with.
 func checkServer(ctx context.Context, client *certherder.Client, diags *diag.Diagnostics) {
-	err := client.CheckServer(ctx)
+	v, err := client.CheckServer(ctx)
 	switch {
-	case errors.Is(err, certherder.ErrUnsupportedServer) && certherder.IsNotFound(err):
+	case errors.Is(err, certherder.ErrUnsupportedServer) && certherder.StatusCode(err) == http.StatusNotFound:
 		diags.AddError("Unsupported cert-herder server", fmt.Sprintf("The server does not tell its version, so it is older than %d.%d.0, which this provider needs. "+
 			"Upgrade the server. If it is newer, check the url: it must be the address of cert-herder itself, without /api.", supportedMajor, supportedMinor))
 		return
@@ -210,11 +211,6 @@ func checkServer(ctx context.Context, client *certherder.Client, diags *diag.Dia
 		diags.AddError("The server does not accept the API key", "It may be mistyped, expired or revoked.")
 		return
 	case err != nil:
-		diags.AddError("Cannot reach the cert-herder server", err.Error())
-		return
-	}
-	v, err := client.ServerVersion(ctx)
-	if err != nil {
 		diags.AddError("Cannot reach the cert-herder server", err.Error())
 		return
 	}

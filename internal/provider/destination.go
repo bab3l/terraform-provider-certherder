@@ -61,10 +61,10 @@ var destinations = &object[destinationModel, certherder.Destination]{
 			},
 		}
 	},
-	create: func(ctx context.Context, c *certherder.Client, plan, config *destinationModel) (*certherder.Destination, error) {
+	create: func(ctx context.Context, c *certherder.Client, key string, plan, config *destinationModel) (*certherder.Destination, error) {
 		kv := plan.VaultKV
 		token, secretID := config.VaultKV.Auth.secrets(nil, false)
-		o, _, err := c.DestinationsAPI.CreateDestination(ctx).IdempotencyKey(certherder.NewIdempotencyKey()).DestinationInput(certherder.DestinationInput{
+		o, _, err := c.DestinationsAPI.CreateDestination(ctx).IdempotencyKey(key).DestinationInput(certherder.DestinationInput{
 			Name: plan.Name.ValueString(),
 			Type: certherder.DESTINATIONTYPE_VAULT_KV,
 			Config: certherder.VaultKVConfig{

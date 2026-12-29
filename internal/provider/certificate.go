@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -121,8 +122,9 @@ func certificateSchema(ctx context.Context) schema.Schema {
 			"cert-herder renews by itself. Terraform then only shows the new values of the computed attributes, and plans nothing.\n\n" +
 			"With `provider_kind = \"manual\"` nothing is ordered: upload the certificate in cert-herder.\n\n" +
 			"The private key is never in the state. Read it with the ephemeral resource `certherder_certificate_private_key`, or have it delivered to a destination.\n\n" +
-			"**If an order fails,** the certificate stays in cert-herder and in the state. After a failed creation Terraform marks it as tainted, so the next apply " +
-			"replaces it; `terraform untaint` keeps it, and the next apply orders again.\n\n" +
+			"**If the first order fails,** or takes longer than `timeouts` say, the certificate stays in cert-herder and in the state, and the apply ends with a warning. " +
+			"The next apply orders again, or waits again. Until then `version_id` and the attributes after it are null. If something must not go on without the certificate, " +
+			"check for that with a `postcondition`, as in the example. If an order after a change fails, that is an error.\n\n" +
 			"**Destroying** deletes the certificate with all versions and private keys. It does not revoke it, and copies that were delivered stay where they are.",
 		Attributes: map[string]schema.Attribute{
 			"id":   idAttribute(),
@@ -164,8 +166,8 @@ func certificateSchema(ctx context.Context) schema.Schema {
 			},
 			"wait_for_issue": schema.BoolAttribute{
 				Optional: true, Computed: true, Default: booldefault.StaticBool(true),
-				MarkdownDescription: "Wait until an ordered certificate is there, and fail if the order does. Otherwise the attributes of the version are null, " +
-					"or those of the old version, until the next refresh. Default: `true`.",
+				MarkdownDescription: "Wait until an ordered certificate is there. Otherwise the attributes of the version are null, " +
+					"or those of the old version, until the next refresh. If the order fails, a later plan orders again. Default: `true`.",
 			},
 			"timeouts": timeouts.Attributes(ctx, timeouts.Opts{
 				Create: true, Update: true, Delete: true,
@@ -233,15 +235,36 @@ type certificateResource struct {
 	objectResource[certificateModel, certificateObject]
 }
 
-var _ resource.ResourceWithModifyPlan = (*certificateResource)(nil)
+var (
+	_ resource.ResourceWithModifyPlan     = (*certificateResource)(nil)
+	_ resource.ResourceWithValidateConfig = (*certificateResource)(nil)
+)
+
+func (r *certificateResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var m certificateModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)
+	if resp.Diagnostics.HasError() || !m.IssuerID.IsNull() {
+		return
+	}
+	switch kind := m.ProviderKind.ValueString(); {
+	case kind == string(certherder.PROVIDERKIND_ACME) && m.ACMEProvider.IsNull():
+		resp.Diagnostics.AddAttributeError(path.Root("provider_kind"), "Missing CA", "The provider_kind acme needs issuer_id or acme_provider.")
+	case kind == string(certherder.PROVIDERKIND_INTERNAL):
+		resp.Diagnostics.AddAttributeError(path.Root("provider_kind"), "Missing CA", "The provider_kind internal needs issuer_id.")
+	}
+}
 
 // orderKey is set while an order that Terraform has to make has not succeeded.
 const orderKey = "order"
 
-// pendingOrder has the version that the order is to replace, or "".
 type pendingOrder struct {
-	Replaces string `json:"replaces"`
+	Replaces string `json:"replaces"`         // the version before, or ""
+	Job      string `json:"job,omitempty"`    // the server's job, or "" if there is none that could be waited for
+	Failed   bool   `json:"failed,omitempty"` // it has to be ordered again
 }
+
+// owed reports whether the next apply has to order, or to wait for the job.
+func (p *pendingOrder) owed(wait bool) bool { return p != nil && (wait || p.Failed || p.Job == "") }
 
 func (r *certificateResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
@@ -262,7 +285,7 @@ func (r *certificateResource) ModifyPlan(ctx context.Context, req resource.Modif
 		}
 	}
 	plan.currentVersion = state.currentVersion
-	if pending != nil || plan.ordersAgain(&state) {
+	if pending.owed(plan.WaitForIssue.ValueBool()) || plan.ordersAgain(&state) {
 		if plan.ProviderKind.ValueString() != string(certherder.PROVIDERKIND_MANUAL) {
 			plan.currentVersion = unknownVersion
 		}
@@ -293,12 +316,15 @@ func (r *certificateResource) Create(ctx context.Context, req resource.CreateReq
 	if resp.Diagnostics.HasError() || !configured(r.client, &resp.Diagnostics) {
 		return
 	}
-	created, _, err := r.client.CertificatesAPI.CreateCertificate(ctx).CertificateCreate(plan.create()).IdempotencyKey(certherder.NewIdempotencyKey()).Execute()
+	created, err := creating(ctx, func(ctx context.Context, key string) (*certherder.Certificate, error) {
+		o, _, err := r.client.CertificatesAPI.CreateCertificate(ctx).CertificateCreate(plan.create()).IdempotencyKey(key).Execute()
+		return o, err
+	})
 	if err != nil {
-		resp.Diagnostics.Append(failure("create the certificate", err))
+		resp.Diagnostics.Append(r.notCreated(ctx, req, err))
 		return
 	}
-	r.finish(ctx, created, &plan, nil, timeout, result{&resp.State, resp.Private, &resp.Diagnostics})
+	r.finish(ctx, created, &plan, nil, nil, timeout, result{&resp.State, resp.Private, &resp.Diagnostics})
 }
 
 func (r *certificateResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -307,11 +333,25 @@ func (r *certificateResource) Read(ctx context.Context, req resource.ReadRequest
 	if pending == nil || resp.Diagnostics.HasError() || resp.State.Raw.IsNull() {
 		return
 	}
-	var version types.String
-	resp.Diagnostics.Append(resp.State.GetAttribute(ctx, path.Root("version_id"), &version)...)
-	if !version.IsNull() && version.ValueString() != pending.Replaces {
-		resp.Diagnostics.Append(resp.Private.SetKey(ctx, orderKey, nil)...) // the server's own retry succeeded
+	if pending.Job == "" {
+		return
 	}
+	job, _, err := r.client.JobsAPI.GetJob(ctx, pending.Job).Execute()
+	if err != nil && !isGone(err) {
+		return // the next refresh can tell
+	}
+	unfinished := err == nil && (job.State == certherder.JOBSTATE_QUEUED || job.State == certherder.JOBSTATE_RUNNING)
+	if !unfinished {
+		// A version that is there although the job failed was ordered by someone else since then.
+		var version types.String
+		resp.Diagnostics.Append(resp.State.GetAttribute(ctx, path.Root("version_id"), &version)...)
+		if !version.IsNull() && version.ValueString() != pending.Replaces {
+			resp.Diagnostics.Append(resp.Private.SetKey(ctx, orderKey, nil)...)
+			return
+		}
+	}
+	pending.Failed = !unfinished || job.State == certherder.JOBSTATE_QUEUED && job.Attempts > 0 && job.GetLastError() != ""
+	resp.Diagnostics.Append(setPrivate(ctx, resp.Private, orderKey, pending)...)
 }
 
 func (r *certificateResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -321,17 +361,21 @@ func (r *certificateResource) Update(ctx context.Context, req resource.UpdateReq
 	timeout, diags := plan.Timeouts.Update(ctx, orderTimeout)
 	resp.Diagnostics.Append(diags...)
 	revision := storedRevision(ctx, req.Private, &resp.Diagnostics)
+	pending := getPrivate[pendingOrder](ctx, req.Private, orderKey, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() || !configured(r.client, &resp.Diagnostics) {
 		return
 	}
 	patch := plan.patch()
 	patch.Revision = revision
+	if plan.ordersAgain(&state) {
+		pending = nil // its job does not fit any more
+	}
 	changed, _, err := r.client.CertificatesAPI.PatchCertificate(ctx, plan.ID.ValueString()).CertificatePatch(patch).Execute()
 	if err != nil {
 		resp.Diagnostics.Append(failure("update the certificate", err))
 		return
 	}
-	r.finish(ctx, changed, &plan, &state.currentVersion, timeout, result{&resp.State, resp.Private, &resp.Diagnostics})
+	r.finish(ctx, changed, &plan, &state.currentVersion, pending, timeout, result{&resp.State, resp.Private, &resp.Diagnostics})
 }
 
 // Delete waits for a running renewal, during which the server refuses.
@@ -362,8 +406,11 @@ type result struct {
 }
 
 // finish stores a certificate that was created or changed, and then orders it if the plan says so. before is
-// the version from the state, or nil for a new certificate.
-func (r *certificateResource) finish(ctx context.Context, changed *certherder.Certificate, plan *certificateModel, before *currentVersion, timeout time.Duration, to result) {
+// the version from the state, or nil for a new certificate. pending is an earlier order for the same
+// certificate, if there is one.
+func (r *certificateResource) finish(ctx context.Context, changed *certherder.Certificate, plan *certificateModel, before *currentVersion, pending *pendingOrder,
+	timeout time.Duration, to result,
+) {
 	m, id := *plan, changed.Id
 	detail, err := detailOf(changed)
 	if err != nil {
@@ -371,72 +418,112 @@ func (r *certificateResource) finish(ctx context.Context, changed *certherder.Ce
 		return
 	}
 	m.set(detail)
-	replaces := ""
 	if before != nil {
 		m.currentVersion = *before
-		replaces = before.VersionID.ValueString()
-	}
-	order := plan.VersionID.IsUnknown() && changed.ProviderKind != certherder.PROVIDERKIND_MANUAL
-	if order {
-		// So that a failure is not forgotten, whatever happens from here.
-		to.diags.Append(setPrivate(ctx, to.private, orderKey, pendingOrder{Replaces: replaces})...)
 	}
 	to.diags.Append(setPrivate(ctx, to.private, revisionKey, changed.Revision)...)
 	to.diags.Append(to.state.Set(ctx, &m)...)
-	if !order || to.diags.HasError() {
+	if !plan.VersionID.IsUnknown() || changed.ProviderKind == certherder.PROVIDERKIND_MANUAL || to.diags.HasError() {
 		return
 	}
 
-	failed := r.order(ctx, id, m.WaitForIssue.ValueBool(), timeout)
-	if failed != nil {
-		to.diags.Append(failure("get the certificate from its CA", failed))
-	} else {
+	if pending == nil {
+		pending = &pendingOrder{Replaces: m.VersionID.ValueString()}
+	}
+	wait := m.WaitForIssue.ValueBool()
+	err = r.order(ctx, id, pending, wait, timeout)
+	switch {
+	case errors.Is(err, errNotYet):
+		to.diags.AddWarning("The certificate is not there yet", "Terraform stopped waiting for it, because it was interrupted or the time in timeouts was over. "+
+			"The server goes on with the order, and the next apply waits for it again. Until then, the attributes of the version are those of the old one, or null.")
+	case err != nil && before == nil:
+		// An error would taint the certificate, and the next apply would replace it.
+		to.diags.AddWarning("The certificate was created, but its CA did not issue it", failure("", err).Detail()+
+			"\n\nThe next apply orders it again. Until then, the attributes of the version are null.")
+	case err != nil:
+		to.diags.Append(failure("get the certificate from its CA", err))
+	case wait:
+		pending = nil
+	}
+	if pending == nil {
 		to.diags.Append(to.private.SetKey(ctx, orderKey, nil)...)
+	} else {
+		to.diags.Append(setPrivate(ctx, to.private, orderKey, pending)...)
 	}
-	o, err := getCertificate(ctx, r.client, id)
+
+	o, err := getCertificate(context.WithoutCancel(ctx), r.client, id)
 	if err != nil {
-		to.diags.Append(failure("read the certificate", err))
-		return
+		m.currentVersion = currentVersion{Status: text(&changed.Status), KeyExposed: types.BoolValue(changed.KeyExposed)}
+		if before != nil {
+			m.currentVersion = *before
+		}
+		to.diags.AddWarning("Cannot read the certificate after the order", err.Error()+"\n\nThe next refresh reads it.")
+	} else {
+		now := certificateModel{}
+		now.set(o)
+		m.currentVersion = now.currentVersion
 	}
-	now := certificateModel{}
-	now.set(o)
-	m.currentVersion = now.currentVersion
 	to.diags.Append(to.state.Set(ctx, &m)...)
 }
 
-// order orders the certificate, and waits for it if wait is true.
-func (r *certificateResource) order(ctx context.Context, id string, wait bool, timeout time.Duration) error {
+// errNotYet says that waiting ended before the job.
+var errNotYet = errors.New("the job is not finished")
+
+// order orders the certificate unless pending has a job for it already, and waits for the job if wait is true.
+// It notes in pending what happened.
+func (r *certificateResource) order(ctx context.Context, id string, pending *pendingOrder, wait bool, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	var job *certherder.Job
-	err := whileInProgress(ctx, func() (err error) {
-		job, _, err = r.client.CertificatesAPI.IssueCertificate(ctx, id).IdempotencyKey(certherder.NewIdempotencyKey()).Execute()
-		return err
-	})
-	if err != nil || !wait {
-		return err
-	}
-	// The library's WaitForJob waits through all retries, which can take days. The first failure is of more use.
-	before := job.Attempts
-	for poll := firstPoll; ; poll = min(2*poll, maxPoll) {
-		switch {
-		case job.State == certherder.JOBSTATE_SUCCEEDED:
+	if pending.Job != "" && !pending.Failed && wait {
+		if _, err := r.client.WaitForJob(ctx, pending.Job, certherder.StopAtFirstFailure()); err == nil {
 			return nil
-		case job.State == certherder.JOBSTATE_FAILED:
-			return fmt.Errorf("the order failed: %s", job.GetLastError())
-		case job.State == certherder.JOBSTATE_QUEUED && job.Attempts > before:
-			return fmt.Errorf("the order failed: %s\n\nThe server tries again at %s", job.GetLastError(), job.GetNextAttemptAt().Format(time.RFC3339))
-		}
-		if sleep(ctx, poll) {
-			job, _, err = r.client.JobsAPI.GetJob(ctx, job.Id).Execute()
 		}
 		if ctx.Err() != nil {
-			return errors.New("the certificate was not there in time. The server goes on with the order. See the timeouts of the resource")
-		}
-		if err != nil {
-			return err
+			return errNotYet
 		}
 	}
+
+	pending.Job, pending.Failed = "", false
+	var job *certherder.Job
+	err := whileInProgress(ctx, func() error {
+		var busy error // with another job, for which creating would wait after an interruption too
+		o, err := creating(ctx, func(ctx context.Context, key string) (*certherder.Job, error) {
+			o, _, err := r.client.CertificatesAPI.IssueCertificate(ctx, id).IdempotencyKey(key).Execute()
+			if certherder.ErrorCode(err) == certherder.APIERRORCODE_IN_PROGRESS {
+				busy, err = err, nil
+			}
+			return o, err
+		})
+		job = o
+		return cmp.Or(err, busy)
+	})
+	switch {
+	case ctx.Err() != nil && certherder.ErrorCode(err) == certherder.APIERRORCODE_IN_PROGRESS:
+		return errNotYet // another job runs, and this order was not made
+	case err != nil:
+		pending.Failed = true
+		return err
+	}
+	pending.Job = job.Id
+	if !wait {
+		return nil
+	}
+	_, err = r.client.WaitForJob(ctx, job.Id, certherder.StopAtFirstFailure())
+	if err == nil {
+		return nil
+	}
+	if ctx.Err() != nil {
+		return errNotYet
+	}
+	var failed *certherder.JobFailedError
+	if errors.As(err, &failed) {
+		pending.Failed = true
+		if failed.Job.State == certherder.JOBSTATE_QUEUED {
+			return fmt.Errorf("the order failed: %s\n\nThe server tries again at %s", failed.Job.GetLastError(), failed.Job.GetNextAttemptAt().Format(time.RFC3339))
+		}
+		return fmt.Errorf("the order failed: %s", failed.Job.GetLastError())
+	}
+	return err
 }
 
 // whileInProgress repeats a request that the server refuses while a job works on the certificate, until ctx ends.

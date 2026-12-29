@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,7 +18,9 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 
@@ -29,6 +32,8 @@ type workspace struct {
 	t   *testing.T
 	dir string
 	env []string
+
+	running atomic.Pointer[os.Process]
 }
 
 // mirror builds the provider once and returns a folder from which Terraform can install it.
@@ -92,8 +97,14 @@ func (w *workspace) write(name, content string) {
 func (w *workspace) run(args ...string) (string, error) {
 	cmd := exec.CommandContext(context.Background(), os.Getenv("TF_ACC_TERRAFORM_PATH"), args...)
 	cmd.Dir, cmd.Env = w.dir, w.env
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Start(); err != nil {
+		return "", err
+	}
+	w.running.Store(cmd.Process)
+	err := cmd.Wait()
+	return out.String(), err
 }
 
 func (w *workspace) must(args ...string) string {
@@ -121,7 +132,7 @@ func TestAccSecretsAreNotStored(t *testing.T) {
 	c := accClient(t)
 	own := newCA(t, "Secrets", testCA(t))
 	secrets := map[string]string{
-		"API key of the provider": os.Getenv("CERTHERDER_API_KEY"),
+		"API key of the provider": os.Getenv("CERT_HERDER_API_KEY"),
 		"HMAC key":                "c2VjcmV0cy10ZXN0LWhtYWMta2V5LTAwMDAx",
 		"Vault token":             "secrets-test-vault-token-00001",
 		"Vault secret ID":         "secrets-test-secret-id-00001",
@@ -336,10 +347,10 @@ func unzip(name string, content []byte, into map[string][]byte) error {
 	return nil
 }
 
-// A failed order does not lose the certificate, and after "terraform untaint" the next apply orders again.
+// A failed first order is a warning. The certificate stays, untainted, and the next apply orders again.
 func TestAccFailedCreation(t *testing.T) {
 	c := accClient(t)
-	issuer := `
+	w := newWorkspace(t, `
 resource "certherder_issuer" "test" {
   name          = "failed-creation"
   builtin       = {}
@@ -350,19 +361,19 @@ resource "certherder_certificate" "test" {
   issuer_id = certherder_issuer.test.id
   domains   = ["failed-creation.test"]
 }
-`
-	w := newWorkspace(t, issuer)
-	out, err := w.run("apply", "-auto-approve", "-no-color")
-	if err == nil || !strings.Contains(out, "Cannot get the certificate from its CA") {
-		t.Fatalf("an issuer without a CA: %v\n%s", err, out)
+`)
+	if out := w.must("apply", "-auto-approve", "-no-color"); !strings.Contains(out, "Warning: The certificate was created, but its CA did not issue it") {
+		t.Fatalf("no warning:\n%s", out)
 	}
-	id := w.id("certherder_certificate.test")
+	id := w.id(certAddress)
 	if id == "" {
 		t.Fatal("the certificate is not in the state")
 	}
-	w.must("untaint", "certherder_certificate.test")
-	if out := w.must("plan", "-no-color"); !strings.Contains(out, "1 to change") {
+	if out := w.must("plan", "-no-color"); !strings.Contains(out, "0 to add, 1 to change, 0 to destroy") {
 		t.Errorf("the order is still owed, but the plan is:\n%s", out)
+	}
+	if out, err := w.run("apply", "-auto-approve", "-no-color"); err == nil || !strings.Contains(out, "Error: Cannot get the certificate from its CA") {
+		t.Errorf("the second failure: %v\n%s", err, out)
 	}
 	w.write("ca.tf", `
 resource "certherder_authority" "test" {
@@ -374,15 +385,211 @@ resource "certherder_authority" "test" {
 }`)
 	w.must("apply", "-auto-approve", "-no-color", "-target=certherder_authority.test")
 	w.must("apply", "-auto-approve", "-no-color")
-	if got := w.id("certherder_certificate.test"); got != id {
+	if got := w.id(certAddress); got != id {
 		t.Errorf("the certificate has the ID %s and had %s", got, id)
 	}
 	o, err := getCertificate(t.Context(), c, id)
 	if err != nil || o.LatestVersion == nil {
 		t.Errorf("no version: %v", err)
 	}
+	w.unchanged()
+}
+
+// With a postcondition, as in the documentation, a failed first order fails the apply, and still taints nothing.
+func TestAccFailedCreationWithPostcondition(t *testing.T) {
+	accClient(t)
+	w := newWorkspace(t, `
+resource "certherder_issuer" "test" {
+  name          = "failed-postcondition"
+  builtin       = {}
+  force_destroy = true
+}
+resource "certherder_certificate" "test" {
+  name      = "failed-postcondition"
+  issuer_id = certherder_issuer.test.id
+  domains   = ["failed-postcondition.test"]
+  lifecycle {
+    postcondition {
+      condition     = self.version_id != null
+      error_message = "The certificate was not issued."
+    }
+  }
+}
+`)
+	if out, err := w.run("apply", "-auto-approve", "-no-color"); err == nil || !strings.Contains(out, "The certificate was not issued.") {
+		t.Errorf("%v\n%s", err, out)
+	}
+	if state := w.must("show", "-no-color"); !strings.Contains(state, "failed-postcondition.test") || strings.Contains(state, "tainted") {
+		t.Errorf("the state is:\n%s", state)
+	}
+}
+
+// Without waiting, a failure shows up later: the plan orders again.
+func TestAccFailedOrderWithoutWaiting(t *testing.T) {
+	accClient(t)
+	w := newWorkspace(t, `
+resource "certherder_issuer" "test" {
+  name          = "failed-no-wait"
+  builtin       = {}
+  force_destroy = true
+}
+resource "certherder_certificate" "test" {
+  name           = "failed-no-wait"
+  issuer_id      = certherder_issuer.test.id
+  domains        = ["failed-no-wait.test"]
+  wait_for_issue = false
+}
+`)
+	w.must("apply", "-auto-approve", "-no-color")
+	for range 60 {
+		if strings.Contains(w.must("plan", "-no-color"), "1 to change") {
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Error("the failed order is forgotten")
+}
+
+// Waiting that ends too early taints nothing, orders nothing twice, and goes on with the next apply.
+func TestAccInterruptedWait(t *testing.T) {
+	accClient(t)
+	for name, interrupt := range map[string]bool{"timeout": false, "ctrl-c": true} {
+		t.Run(name, func(t *testing.T) {
+			p := newProxy(t)
+			config := withCA("interrupted-"+name) + certificate("interrupted-"+name, `"interrupted.test"`, `timeouts = { create = "`+map[bool]string{false: "2s", true: "10m"}[interrupt]+`" }`)
+			w := newWorkspace(t, config, "CERT_HERDER_URL="+p.URL)
+			t.Cleanup(func() { p.set(nil) })
+			var once sync.Once
+			running := func(rw http.ResponseWriter, r *http.Request, forward http.Handler) bool {
+				if !strings.HasPrefix(r.URL.Path, "/api/v1/jobs/") {
+					return false
+				}
+				if interrupt {
+					once.Do(w.interrupt)
+				}
+				answerAs(rw, r, forward, func(v map[string]any) { v["state"] = "running"; delete(v, "finished_at") })
+				return true
+			}
+			p.set(running)
+			out, err := w.run("apply", "-auto-approve", "-no-color")
+			if (err != nil) != interrupt || !strings.Contains(out, "The certificate is not there yet") {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			id := w.id(certAddress)
+			if out := w.must("plan", "-no-color"); id == "" || !strings.Contains(out, "0 to add, 1 to change, 0 to destroy") {
+				t.Fatalf("the ID is %q, and the plan:\n%s", id, out)
+			}
+			p.set(nil)
+			w.must("apply", "-auto-approve", "-no-color")
+			if got := w.id(certAddress); got != id {
+				t.Errorf("the certificate was replaced")
+			}
+			if n := p.count("POST /api/v1/certificates/" + id + "/issue"); n != 1 {
+				t.Errorf("%d orders", n)
+			}
+			w.unchanged()
+		})
+	}
+}
+
+// Ctrl-C while the server creates something: the object is in the state all the same.
+func TestAccInterruptedCreation(t *testing.T) {
+	c := accClient(t)
+	p := newProxy(t)
+	w := newWorkspace(t, `
+resource "certherder_credential" "test" {
+  name              = "interrupted"
+  role              = "admin"
+  expires_at        = "2098-01-01T00:00:00Z"
+  secret_wo         = "`+strings.Repeat("i", 43)+`"
+  secret_wo_version = 1
+}
+`, "CERT_HERDER_URL="+p.URL)
+	p.set(func(rw http.ResponseWriter, r *http.Request, forward http.Handler) bool {
+		if r.Method != http.MethodPost {
+			return false
+		}
+		w.interrupt()
+		time.Sleep(time.Second) // for Terraform to pass it on to the provider
+		if r.Context().Err() != nil {
+			t.Error("the request was given up")
+		}
+		forward.ServeHTTP(rw, r)
+		return true
+	})
+	out, _ := w.run("apply", "-auto-approve", "-no-color")
+	if !strings.Contains(out, "Interrupt received") {
+		t.Fatalf("not interrupted:\n%s", out)
+	}
+	p.set(nil)
+	found, err := certherder.ListAll(c.CredentialsAPI.ListCredentials(t.Context()).Name("interrupted"))
+	if err != nil || len(found) != 1 || w.id("certherder_credential.test") != found[0].Id {
+		t.Errorf("%d keys, and the state has %q: %v", len(found), w.id("certherder_credential.test"), err)
+	}
+	w.unchanged()
+}
+
+// A proxy that has lost the server answers 404 for everything. Terraform must not forget its objects.
+func TestAccProxyNotFound(t *testing.T) {
+	accClient(t)
+	p := newProxy(t)
+	w := newWorkspace(t, `
+resource "certherder_consumer" "test" {
+  name          = "proxy-404"
+  name_patterns = ["proxy-404.test"]
+}
+`, "CERT_HERDER_URL="+p.URL)
+	w.must("apply", "-auto-approve", "-no-color")
+	id := w.id("certherder_consumer.test")
+	p.set(func(rw http.ResponseWriter, r *http.Request, forward http.Handler) bool {
+		return strings.HasPrefix(r.URL.Path, "/api/v1/consumers/") && notHere(rw, r, forward)
+	})
+	if out, err := w.run("plan", "-no-color"); err == nil || strings.Contains(out, "to add") {
+		t.Errorf("plan: %v\n%s", err, out)
+	}
+	if out, err := w.run("destroy", "-auto-approve", "-refresh=false", "-no-color"); err == nil {
+		t.Errorf("destroy:\n%s", out)
+	}
+	p.set(nil)
+	if got := w.id("certherder_consumer.test"); got != id {
+		t.Errorf("the state has %q, not %q", got, id)
+	}
+	w.unchanged()
+}
+
+// A signing CA that someone revokes is not overlooked.
+func TestAccRevokedAuthority(t *testing.T) {
+	c := accClient(t)
+	w := newWorkspace(t, withCA("revoked-ca"))
+	w.must("apply", "-auto-approve", "-no-color")
+	if out := w.must("plan", "-no-color"); strings.Contains(out, "revoked") {
+		t.Errorf("a warning too early:\n%s", out)
+	}
+	_, _, err := c.BuiltInCAAPI.RevokeAuthority(t.Context(), w.id("certherder_issuer.test"), w.id("certherder_authority.test")).
+		RevocationInput(certherder.RevocationInput{Reason: certherder.REVOCATIONREASON_KEY_COMPROMISE}).Execute()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := w.must("plan", "-no-color"); !strings.Contains(out, "Warning: A CA was revoked") || !strings.Contains(out, "No changes") {
+		t.Errorf("the plan is:\n%s", out)
+	}
+	w.must("apply", "-auto-approve", "-no-color", "-refresh-only")
+	if out := w.must("show", "-no-color"); !regexp.MustCompile(`revoked_at +=`).MatchString(out) {
+		t.Errorf("no revoked_at:\n%s", out)
+	}
+}
+
+// interrupt is Ctrl-C for the Terraform that runs.
+func (w *workspace) interrupt() {
+	if err := w.running.Load().Signal(os.Interrupt); err != nil {
+		w.t.Error(err)
+	}
+}
+
+func (w *workspace) unchanged() {
+	w.t.Helper()
 	if out := w.must("plan", "-no-color"); !strings.Contains(out, "No changes") {
-		t.Errorf("changes after the order:\n%s", out)
+		w.t.Errorf("the plan is:\n%s", out)
 	}
 }
 

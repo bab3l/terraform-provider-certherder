@@ -8,7 +8,7 @@ terraform {
   }
 }
 
-# The API key comes from the environment variable CERTHERDER_API_KEY.
+# The API key comes from the environment variable CERT_HERDER_API_KEY.
 provider "certherder" {
   url = "https://certs.example.com"
 }

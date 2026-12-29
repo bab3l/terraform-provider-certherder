@@ -113,10 +113,10 @@ var issuers = &object[issuerModel, certherder.Issuer]{
 			},
 		}
 	},
-	create: func(ctx context.Context, c *certherder.Client, plan, config *issuerModel) (*certherder.Issuer, error) {
+	create: func(ctx context.Context, c *certherder.Client, key string, plan, config *issuerModel) (*certherder.Issuer, error) {
 		kind, settings := plan.config()
 		secrets := config.secrets(&issuerModel{})
-		o, _, err := c.IssuersAPI.CreateIssuer(ctx).IdempotencyKey(certherder.NewIdempotencyKey()).IssuerInput(certherder.IssuerInput{
+		o, _, err := c.IssuersAPI.CreateIssuer(ctx).IdempotencyKey(key).IssuerInput(certherder.IssuerInput{
 			Name: plan.Name.ValueString(), Type: kind, Config: settings, Secrets: secrets,
 		}).Execute()
 		return o, err

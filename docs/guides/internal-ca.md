@@ -44,8 +44,29 @@ Then wait until everything has the new trust bundle, and set `activate = true` o
 old one. Leave `activate = true` on it too: Terraform does not take the retirement for a change to undo.
 
 When the last certificate of the old CA has expired, remove its resource. Before that, the server refuses to delete it.
+It also refuses if that would delete the only copy of a root's key: export the key in cert-herder first, or if you do
+not need it any more, set `force_destroy = true` on the old CA and apply once before you remove it.
 
-If the new CA has `same_root_as` with the ID of the old one, programs trust it already, and you can activate it at once.
+If the new CA has `same_root_as = certherder_authority.ca_2027.id`, programs trust it already, and you can activate it
+at once. When you remove the old CA, remove this argument too. It only matters when a CA is made, so the new CA stays.
+
+### Two CAs in one apply
+
+If one apply activates two CAs of an issuer, for example in a new installation, it is chance which one signs in the end.
+Make the newer one depend on the older:
+
+```text
+resource "certherder_authority" "ca_2029" {
+  # ...
+  activate   = true
+  depends_on = [certherder_authority.ca_2027]
+}
+```
+
+### A stolen key
+
+If someone revokes a CA in cert-herder, Terraform warns at every refresh, and `revoked_at` says when it was. A revoked
+CA signs nothing, so add a new one with `activate = true`, and remove the revoked one.
 
 ## A root that stays offline
 

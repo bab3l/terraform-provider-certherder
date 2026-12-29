@@ -50,7 +50,7 @@ func configure(t *testing.T, settings map[string]any) (*certherder.Client, diag.
 
 func clearEnvironment(t *testing.T) {
 	for _, name := range []string{"URL", "API_KEY", "INSECURE", "CA_PEM", "REQUEST_TIMEOUT", "MAX_RETRIES"} {
-		t.Setenv("CERTHERDER_"+name, "")
+		t.Setenv("CERT_HERDER_"+name, "")
 	}
 }
 
@@ -100,33 +100,33 @@ func TestEnvironment(t *testing.T) {
 	defer s.Close()
 	s.Config.ErrorLog = nil
 	clearEnvironment(t)
-	if _, diags := configure(t, nil); !strings.Contains(messages(diags), "CERTHERDER_URL") || !strings.Contains(messages(diags), "CERTHERDER_API_KEY") {
+	if _, diags := configure(t, nil); !strings.Contains(messages(diags), "CERT_HERDER_URL") || !strings.Contains(messages(diags), "CERT_HERDER_API_KEY") {
 		t.Errorf("missing settings: %s", messages(diags))
 	}
-	t.Setenv("CERTHERDER_URL", s.URL)
-	t.Setenv("CERTHERDER_API_KEY", testKey)
-	t.Setenv("CERTHERDER_MAX_RETRIES", "0")
+	t.Setenv("CERT_HERDER_URL", s.URL)
+	t.Setenv("CERT_HERDER_API_KEY", testKey)
+	t.Setenv("CERT_HERDER_MAX_RETRIES", "0")
 	if _, diags := configure(t, nil); !strings.Contains(messages(diags), "certificate") {
 		t.Errorf("the server's certificate is not known, but: %s", messages(diags))
 	}
 	if _, diags := configure(t, map[string]any{"insecure": true}); diags.HasError() {
 		t.Errorf("insecure: %s", messages(diags))
 	}
-	t.Setenv("CERTHERDER_INSECURE", "true")
+	t.Setenv("CERT_HERDER_INSECURE", "true")
 	if _, diags := configure(t, nil); diags.HasError() {
-		t.Errorf("CERTHERDER_INSECURE: %s", messages(diags))
+		t.Errorf("CERT_HERDER_INSECURE: %s", messages(diags))
 	}
 	if _, diags := configure(t, map[string]any{"insecure": false}); !diags.HasError() {
 		t.Error("the configuration must win over the environment")
 	}
-	t.Setenv("CERTHERDER_INSECURE", "")
-	t.Setenv("CERTHERDER_CA_PEM", string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: s.Certificate().Raw})))
+	t.Setenv("CERT_HERDER_INSECURE", "")
+	t.Setenv("CERT_HERDER_CA_PEM", string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: s.Certificate().Raw})))
 	if _, diags := configure(t, nil); diags.HasError() {
-		t.Errorf("CERTHERDER_CA_PEM: %s", messages(diags))
+		t.Errorf("CERT_HERDER_CA_PEM: %s", messages(diags))
 	}
 	for name, value := range map[string]string{"CA_PEM": "nonsense", "MAX_RETRIES": "-1", "REQUEST_TIMEOUT": "0", "INSECURE": "maybe"} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("CERTHERDER_"+name, value)
+			t.Setenv("CERT_HERDER_"+name, value)
 			if _, diags := configure(t, nil); !diags.HasError() {
 				t.Errorf("%s=%s is accepted", name, value)
 			}

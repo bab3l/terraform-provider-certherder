@@ -52,8 +52,8 @@ var dnsZones = &object[dnsZoneModel, certherder.DNSZone]{
 			},
 		}
 	},
-	create: func(ctx context.Context, c *certherder.Client, plan, _ *dnsZoneModel) (*certherder.DNSZone, error) {
-		o, _, err := c.DNSZonesAPI.CreateDNSZone(ctx).IdempotencyKey(certherder.NewIdempotencyKey()).DNSZoneInput(certherder.DNSZoneInput{
+	create: func(ctx context.Context, c *certherder.Client, key string, plan, _ *dnsZoneModel) (*certherder.DNSZone, error) {
+		o, _, err := c.DNSZonesAPI.CreateDNSZone(ctx).IdempotencyKey(key).DNSZoneInput(certherder.DNSZoneInput{
 			Provider:     certherder.DNSProvider(plan.DNSProvider.ValueString()),
 			Domain:       plan.Domain.ValueString(),
 			HostedZoneId: plan.HostedZoneID.ValueString(),

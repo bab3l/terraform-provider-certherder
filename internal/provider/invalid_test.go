@@ -75,6 +75,24 @@ resource "certherder_certificate" "test" {
   name    = "invalid"
   domains = ["invalid.test"]
 }`, `provider_kind`},
+		"name with a space": {`
+resource "certherder_certificate" "test" {
+  name          = "invalid "
+  provider_kind = "manual"
+  domains       = ["invalid.test"]
+}`, `must\s+not\s+be\s+empty\s+or\s+have\s+spaces`},
+		"ACME without a CA": {`
+resource "certherder_certificate" "test" {
+  name          = "invalid"
+  provider_kind = "acme"
+  domains       = ["invalid.test"]
+}`, `needs\s+issuer_id\s+or\s+acme_provider`},
+		"internal without issuer": {`
+resource "certherder_certificate" "test" {
+  name          = "invalid"
+  provider_kind = "internal"
+  domains       = ["invalid.test"]
+}`, `internal\s+needs\s+issuer_id`},
 		"CA without a name":        {authority(`method = "generate"`), `needs\s+common_name`},
 		"import without key":       {authority(`method = "import"`), `needs\s+private_key_pem_wo`},
 		"request with constraints": {authority("method = \"csr\"\n  common_name = \"x\"\n  permitted_dns_names = [\"x.test\"]"), `permitted_dns_names\s+cannot\s+be\s+used`},

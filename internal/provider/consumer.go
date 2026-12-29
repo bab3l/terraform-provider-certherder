@@ -21,7 +21,7 @@ type consumerModel struct {
 }
 
 func nameAttribute(text string) schema.StringAttribute {
-	return schema.StringAttribute{Required: true, Validators: []validator.String{notEmpty}, MarkdownDescription: text}
+	return schema.StringAttribute{Required: true, Validators: []validator.String{noSpaces}, MarkdownDescription: text}
 }
 
 func namePatternsAttribute() schema.SetAttribute {
@@ -55,14 +55,14 @@ var consumers = &object[consumerModel, certherder.Consumer]{
 			},
 		}
 	},
-	create: func(ctx context.Context, c *certherder.Client, plan, _ *consumerModel) (*certherder.Consumer, error) {
+	create: func(ctx context.Context, c *certherder.Client, key string, plan, _ *consumerModel) (*certherder.Consumer, error) {
 		in := certherder.ConsumerInput{
 			Name:         plan.Name.ValueString(),
 			NamePatterns: list(plan.NamePatterns),
 			ProfileIds:   list(plan.ProfileIDs),
 			IssuerIds:    list(plan.IssuerIDs),
 		}
-		o, _, err := c.ConsumersAPI.CreateConsumer(ctx).ConsumerInput(in).IdempotencyKey(certherder.NewIdempotencyKey()).Execute()
+		o, _, err := c.ConsumersAPI.CreateConsumer(ctx).ConsumerInput(in).IdempotencyKey(key).Execute()
 		return o, err
 	},
 	update: func(ctx context.Context, c *certherder.Client, plan, _, _ *consumerModel, revision *int64) (*certherder.Consumer, error) {
@@ -82,8 +82,8 @@ var consumers = &object[consumerModel, certherder.Consumer]{
 	remove: func(ctx context.Context, c *certherder.Client, m *consumerModel) error {
 		_, err := c.ConsumersAPI.DeleteConsumer(ctx, m.ID.ValueString()).Execute()
 		if certherder.ErrorCode(err) == certherder.APIERRORCODE_IN_USE {
-			err = errors.New(err.Error() + "\n\nIt still has certificates or API keys. Revoked API keys count too, until they are deleted: " +
-				"see delete_on_destroy of certherder_credential")
+			err = errors.New(err.Error() + "\n\nIt still has certificates or API keys. API keys that were only revoked count too, " +
+				"until someone deletes them in cert-herder")
 		}
 		return err
 	},

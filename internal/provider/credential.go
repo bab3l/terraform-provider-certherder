@@ -24,7 +24,6 @@ type credentialModel struct {
 	KeyID           types.String `tfsdk:"key_id"`
 	SecretWO        types.String `tfsdk:"secret_wo"`
 	SecretWOVersion types.Int64  `tfsdk:"secret_wo_version"`
-	DeleteOnDestroy types.Bool   `tfsdk:"delete_on_destroy"`
 }
 
 var credentialSecret = secretText{regexp.MustCompile(`^[A-Za-z0-9_-]{43,64}$`), "must have 43 to 64 characters, which can be letters, digits, _ and -"}
@@ -39,10 +38,10 @@ var credentials = &object[credentialModel, certherder.Credential]{
 		replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 		return schema.Schema{
 			MarkdownDescription: "An API key. It is `ch_<key_id>.<secret>`, and you choose the secret, so that it never has to be in the state. " +
-				"An API key cannot be changed: every change makes a new one and revokes the old one. " +
-				"Destroying it revokes it at once. The server keeps the revoked key in its list, unless `delete_on_destroy` is `true`.\n\n" +
-				"With an ephemeral password, as in the example, the secret exists only during the apply that creates the key. If that apply fails before the key is stored, " +
-				"change the version to make a new key: the next apply has another password.",
+				"An API key cannot be changed: every change makes a new one and deletes the old one. " +
+				"Destroying it revokes and deletes it at once. The audit log keeps its events.\n\n" +
+				"With an ephemeral password, as in the example, the secret exists only during the apply that creates the key. If that apply fails before Vault has the key, " +
+				"change `secret_wo_version` to make a new key: the next apply has another password.",
 			Attributes: map[string]schema.Attribute{
 				"id": idAttribute(),
 				"name": schema.StringAttribute{
@@ -80,16 +79,11 @@ var credentials = &object[credentialModel, certherder.Credential]{
 							resp.RequiresReplace = !req.StateValue.IsNull()
 						}, otherVersion, otherVersion)},
 				},
-				"delete_on_destroy": schema.BoolAttribute{
-					Optional: true, MarkdownDescription: "Remove the key from the server's list too when it is destroyed or replaced. The audit log keeps its events. " +
-						"The server does not delete a consumer while the list has a key of it, even a revoked one, so set this to destroy both. " +
-						"Terraform uses the value from the last apply. Default: `false`.",
-				},
 			},
 		}
 	},
-	create: func(ctx context.Context, c *certherder.Client, plan, config *credentialModel) (*certherder.Credential, error) {
-		o, _, err := c.CredentialsAPI.CreateCredential(ctx).IdempotencyKey(certherder.NewIdempotencyKey()).CredentialInput(certherder.CredentialInput{
+	create: func(ctx context.Context, c *certherder.Client, key string, plan, config *credentialModel) (*certherder.Credential, error) {
+		o, _, err := c.CredentialsAPI.CreateCredential(ctx).IdempotencyKey(key).CredentialInput(certherder.CredentialInput{
 			Name:       plan.Name.ValueString(),
 			Role:       certherder.Role(plan.Role.ValueString()),
 			ConsumerId: plan.ConsumerID.ValueStringPointer(),
@@ -101,7 +95,7 @@ var credentials = &object[credentialModel, certherder.Credential]{
 		}
 		return &certherder.Credential{Id: o.Id, Name: o.Name, Role: o.Role, ConsumerId: o.ConsumerId, ExpiresAt: o.ExpiresAt, KeyId: o.KeyId}, nil
 	},
-	// Only for delete_on_destroy, the version of an imported key's secret, or the same time written in another way.
+	// Only for the version of an imported key's secret, or the same time written in another way.
 	update: func(ctx context.Context, c *certherder.Client, plan, _, _ *credentialModel, _ *int64) (*certherder.Credential, error) {
 		return getCredential(ctx, c, plan.ID.ValueString())
 	},
@@ -109,11 +103,11 @@ var credentials = &object[credentialModel, certherder.Credential]{
 		return getCredential(ctx, c, m.ID.ValueString())
 	},
 	remove: func(ctx context.Context, c *certherder.Client, m *credentialModel) error {
-		if m.DeleteOnDestroy.ValueBool() {
-			_, err := c.CredentialsAPI.DeleteCredential(ctx, m.ID.ValueString()).Execute()
+		id := m.ID.ValueString()
+		if _, err := c.CredentialsAPI.RevokeCredential(ctx, id).Execute(); err != nil && !isGone(err) {
 			return err
 		}
-		_, err := c.CredentialsAPI.RevokeCredential(ctx, m.ID.ValueString()).Execute()
+		_, err := c.CredentialsAPI.DeleteCredential(ctx, id).Execute()
 		return err
 	},
 	set: func(m *credentialModel, o *certherder.Credential) {
@@ -121,8 +115,8 @@ var credentials = &object[credentialModel, certherder.Credential]{
 		m.ConsumerID, m.ExpiresAt = text(o.ConsumerId), sameTime(m.ExpiresAt, &o.ExpiresAt)
 	},
 	lookup: lookup[certherder.Credential]{
-		name: "name", hidden: []string{"delete_on_destroy"},
-		id: func(o *certherder.Credential) string { return o.Id },
+		name: "name",
+		id:   func(o *certherder.Credential) string { return o.Id },
 		find: byID(getCredential, func(ctx context.Context, c *certherder.Client, q map[string]string) ([]certherder.Credential, error) {
 			var out []certherder.Credential
 			for o, err := range certherder.All(c.CredentialsAPI.ListCredentials(ctx).Name(q["name"])) {
@@ -138,16 +132,11 @@ var credentials = &object[credentialModel, certherder.Credential]{
 	},
 }
 
-// getCredential searches the list, because the server cannot return a single API key. A revoked one counts as
-// deleted.
+// getCredential counts a revoked API key as deleted.
 func getCredential(ctx context.Context, c *certherder.Client, id string) (*certherder.Credential, error) {
-	for o, err := range certherder.All(c.CredentialsAPI.ListCredentials(ctx)) {
-		if err != nil {
-			return nil, err
-		}
-		if o.Id == id && o.RevokedAt == nil {
-			return &o, nil
-		}
+	o, _, err := c.CredentialsAPI.GetCredential(ctx, id).Execute()
+	if err == nil && o.RevokedAt != nil {
+		return nil, errGone
 	}
-	return nil, errGone
+	return o, err
 }

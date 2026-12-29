@@ -22,7 +22,7 @@ terraform {
   }
 }
 
-# The API key comes from the environment variable CERTHERDER_API_KEY.
+# The API key comes from the environment variable CERT_HERDER_API_KEY.
 provider "certherder" {
   url = "https://certs.example.com"
 }
@@ -33,9 +33,9 @@ provider "certherder" {
 
 ### Optional
 
-- `api_key` (String, Sensitive) API key. Most resources need one with the role `admin`. Required here or as `CERTHERDER_API_KEY`.
-- `ca_pem` (String) PEM certificates of CAs to trust for the server, in addition to the system's. Environment variable: `CERTHERDER_CA_PEM`.
-- `insecure` (Boolean) Do not check the server's certificate. Whoever is between Terraform and the server can then read the API key, so prefer `ca_pem`. Environment variable: `CERTHERDER_INSECURE`. Default: `false`.
-- `max_retries` (Number) How often a request is sent again after a connection error or a temporary failure. Only requests that are safe to repeat are. Environment variable: `CERTHERDER_MAX_RETRIES`. Default: `3`.
-- `request_timeout` (Number) Seconds that a request may take, including its retries. Environment variable: `CERTHERDER_REQUEST_TIMEOUT`. Default: `60`.
-- `url` (String) Address of the server, such as `https://certs.example.com`. Required here or as `CERTHERDER_URL`.
+- `api_key` (String, Sensitive) API key. Most resources need one with the role `admin`. It belongs to one tenant: with a key of another tenant, all objects look as if someone had deleted them, and Terraform plans to create them again. Required here or as `CERT_HERDER_API_KEY`.
+- `ca_pem` (String) PEM certificates of CAs to trust for the server, in addition to the system's. Environment variable: `CERT_HERDER_CA_PEM`.
+- `insecure` (Boolean) Do not check the server's certificate. Whoever is between Terraform and the server can then read the API key, so prefer `ca_pem`. Environment variable: `CERT_HERDER_INSECURE`. Default: `false`.
+- `max_retries` (Number) How often a request is sent again after a connection error or a temporary failure. Only requests that are safe to repeat are. Environment variable: `CERT_HERDER_MAX_RETRIES`. Default: `3`.
+- `request_timeout` (Number) Seconds that a request may take, including its retries. Environment variable: `CERT_HERDER_REQUEST_TIMEOUT`. Default: `60`.
+- `url` (String) Address of the server, such as `https://certs.example.com`. Required here or as `CERT_HERDER_URL`.

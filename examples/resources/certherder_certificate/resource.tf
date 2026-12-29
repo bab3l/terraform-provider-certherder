@@ -20,6 +20,14 @@ resource "certherder_certificate" "www" {
   timeouts = {
     create = "15m"
   }
+
+  # Fails the apply if the CA does not issue the certificate. Without this, that is a warning.
+  lifecycle {
+    postcondition {
+      condition     = self.version_id != null
+      error_message = "The certificate was not issued. Apply again to order it again."
+    }
+  }
 }
 
 output "www_expires" {

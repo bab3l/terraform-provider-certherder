@@ -55,8 +55,8 @@ var profiles = &object[profileModel, certherder.Profile]{
 			},
 		}
 	},
-	create: func(ctx context.Context, c *certherder.Client, plan, _ *profileModel) (*certherder.Profile, error) {
-		o, _, err := c.ProfilesAPI.CreateProfile(ctx).IdempotencyKey(certherder.NewIdempotencyKey()).ProfileInput(certherder.ProfileInput{
+	create: func(ctx context.Context, c *certherder.Client, key string, plan, _ *profileModel) (*certherder.Profile, error) {
+		o, _, err := c.ProfilesAPI.CreateProfile(ctx).IdempotencyKey(key).ProfileInput(certherder.ProfileInput{
 			Name:               plan.Name.ValueString(),
 			Usage:              certherder.ProfileUsage(plan.Usage.ValueString()),
 			KeyType:            certherder.KeyType(plan.KeyType.ValueString()),

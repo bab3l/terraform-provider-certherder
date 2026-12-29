@@ -27,7 +27,7 @@ resource "certherder_authority" "ca_2027" {
   common_name         = "Example Issuing CA 2027"
   organization        = "Example"
   permitted_dns_names = ["example.internal"]
-  activate            = true
+  activate            = true # only one CA of an issuer signs: see the guide before you add another
 
   lifecycle {
     prevent_destroy = true
@@ -50,19 +50,19 @@ resource "certherder_authority" "ca_2027" {
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `activate` (Boolean) Make this the CA that signs, as soon as it has a certificate. The one that signed until then is retired: it signs only revocation lists, and its `activate` may stay `true`. `false` does not end an activation; activate another CA for that. Default: `false`.
+- `activate` (Boolean) Make this the CA that signs, as soon as it has a certificate. The one that signed until then is retired: it signs only revocation lists, and its `activate` may stay `true`. **If two CAs of an issuer are activated in one apply, it is chance which one signs in the end.** Put `depends_on` with the older one on the newer. `false` does not end an activation; activate another CA for that. Default: `false`.
 - `client_only` (Boolean) The CA can sign only client certificates. For `generate`. Default: `false`.
 - `common_name` (String) Common name of the CA. For `generate` and `csr`.
 - `country` (String) Country in the CA's name, as two capital letters. For `generate` and `csr`.
 - `force_destroy` (Boolean) Destroy the CA even if it is active, has unexpired certificates, was imported, or has a root whose key was never exported. What it signed cannot be revoked after that. Terraform uses the value from the last apply, so set it to `true` and apply before destroying. Default: `false`.
 - `key_type` (String) `ec256` or `ec384`. For `generate` and `csr`, where the default is `ec384`.
-- `lifetime_seconds` (Number) How long the CA is valid. For `generate`. Default: 5 years.
+- `lifetime_seconds` (Number) How long the CA is valid. For `generate`. Default: 5 years. Changing it replaces the CA, removing it does not.
 - `organization` (String) Organization in the CA's name. For `generate` and `csr`.
 - `permitted_dns_names` (Set of String) The CA can sign only for these domains and names below them, and for no IP addresses. For `generate`.
 - `private_key_pem_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The CA's private key, in PEM without a password. Required for `import`. It is never stored in the plan or state.
 - `private_key_pem_wo_version` (Number) Version of `private_key_pem_wo`. Another version replaces the CA, unless it was just imported into Terraform.
-- `root_lifetime_seconds` (Number) How long the new root is valid. For `generate` without `same_root_as`. Default: 20 years.
-- `same_root_as` (String) ID of another CA of the issuer whose root signs this one too. For `generate`. cert-herder must still have the root's key.
+- `root_lifetime_seconds` (Number) How long the new root is valid. For `generate` without `same_root_as`. Default: 20 years. Changing it replaces the CA, removing it does not.
+- `same_root_as` (String) ID of another CA of the issuer whose root signs this one too. For `generate`. cert-herder must still have the root's key. Remove this argument together with the other CA's resource, which does not replace this CA.
 - `signed_certificate_pem` (String) PEM text with the CA's certificate, and then the others up to and including the root. Required for `import`. For `csr`, add it once the root has signed `csr_pem`. After that, another certificate replaces the CA.
 
 ### Read-Only
@@ -74,6 +74,7 @@ resource "certherder_authority" "ca_2027" {
 - `id` (String) ID.
 - `not_after` (String) When the CA expires.
 - `not_before` (String) Start of the CA's validity.
+- `revoked_at` (String) When the CA was revoked. Terraform warns about it at each refresh.
 - `state` (String) `pending` (waits for its certificate), `ready` (in the trust bundle), `active` (signs) or `retired`.
 
 ## Import

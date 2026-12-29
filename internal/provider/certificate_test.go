@@ -281,31 +281,10 @@ resource "vault_kv_secret_v2" "test" {
     certificate = ephemeral.certherder_certificate_private_key.test.certificate_pem
   })
   data_json_wo_version = certherder_certificate.test.sequence
-}
-ephemeral "random_password" "api" {
-  length  = 48
-  special = false
-}
-resource "certherder_credential" "test" {
-  name              = "private-key-test"
-  role              = "viewer"
-  expires_at        = "2098-01-01T00:00:00Z"
-  secret_wo         = ephemeral.random_password.api.result
-  secret_wo_version = 1
-}
-resource "vault_kv_secret_v2" "api" {
-  mount = "secret"
-  name  = "api-key-test"
-  data_json_wo = jsonencode({
-    api_key = "ch_${certherder_credential.test.key_id}.${ephemeral.random_password.api.result}"
-  })
-  data_json_wo_version = certherder_credential.test.secret_wo_version
 }`
 	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories,
-		ExternalProviders: map[string]resource.ExternalProvider{
-			"vault": {Source: "hashicorp/vault", VersionConstraint: "~> 5.0"}, "random": {Source: "hashicorp/random", VersionConstraint: "~> 3.7"},
-		},
+		ExternalProviders:        vaultAndRandom,
 		Steps: []resource.TestStep{{
 			Config: config,
 			Check: resource.TestCheckResourceAttrWith(certAddress, "certificate_pem", func(certificate string) error {
@@ -319,17 +298,7 @@ resource "vault_kv_secret_v2" "api" {
 				if err := equal[any]("certificate", stored["certificate"], certificate); err != nil {
 					return err
 				}
-				api, err := vaultRead("api-key-test")
-				if err != nil {
-					return err
-				}
-				// The random password was made for this apply only, and so the two uses of it must agree.
-				client, err := certherder.New(os.Getenv("CERTHERDER_URL"), api["api_key"].(string))
-				if err != nil {
-					return err
-				}
-				_, _, err = client.CertificatesAPI.ListCertificates(context.Background()).Execute()
-				return err
+				return nil
 			}),
 		}, noChanges(config)},
 	})

@@ -39,7 +39,7 @@ func accClient(t *testing.T) *certherder.Client {
 	if os.Getenv(resource.EnvTfAcc) == "" {
 		t.Skip("needs the servers that scripts/acceptance.sh starts")
 	}
-	c, err := certherder.New(os.Getenv("CERTHERDER_URL"), os.Getenv("CERTHERDER_API_KEY"))
+	c, err := certherder.New(os.Getenv("CERT_HERDER_URL"), os.Getenv("CERT_HERDER_API_KEY"))
 	if err != nil {
 		t.Fatal(err)
 	}

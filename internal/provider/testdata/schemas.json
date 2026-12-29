@@ -59,6 +59,10 @@
     "type": "tftypes.Set[tftypes.String]",
     "computed": true
   },
+  "data.certherder_authority.revoked_at": {
+    "type": "tftypes.String",
+    "computed": true
+  },
   "data.certherder_authority.state": {
     "type": "tftypes.String",
     "computed": true
@@ -587,6 +591,10 @@
     "type": "tftypes.Number",
     "optional": true
   },
+  "resource.certherder_authority.revoked_at": {
+    "type": "tftypes.String",
+    "computed": true
+  },
   "resource.certherder_authority.root_lifetime_seconds": {
     "type": "tftypes.Number",
     "optional": true
@@ -757,10 +765,6 @@
   },
   "resource.certherder_credential.consumer_id": {
     "type": "tftypes.String",
-    "optional": true
-  },
-  "resource.certherder_credential.delete_on_destroy": {
-    "type": "tftypes.Bool",
     "optional": true
   },
   "resource.certherder_credential.expires_at": {

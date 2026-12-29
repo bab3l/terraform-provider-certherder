@@ -5,12 +5,13 @@
 #   DB=postgres scripts/acceptance.sh          # server with PostgreSQL
 #   scripts/acceptance.sh -run TestAccConsumer # further arguments go to "go test"
 #
+# TF_ACC_TERRAFORM_PATH selects another Terraform than the one in PATH.
 # Needs Docker, Terraform 1.11 or later, and Go; without Go, the tests run in a container that uses the
 # caches GOCACHE and GOMODCACHE if they are set. KEEP=1 leaves the servers running.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-image=${CERTHERDER_IMAGE:-ghcr.io/bab3l/cert-herder:0.3.0}
+image=${CERT_HERDER_IMAGE:-ghcr.io/bab3l/cert-herder:0.3.0}
 name=${ACC_NAME:-certherder-acc}-$$
 db=${DB:-sqlite}
 
@@ -74,19 +75,19 @@ if [[ "$db" == postgres ]]; then
 	wait_for docker exec "$name-postgres" pg_isready -h 127.0.0.1 -U ch
 	settings=(-e CERT_HERDER_DB_DRIVER=postgres -e "CERT_HERDER_DATABASE_URL=postgres://ch:ch@postgres/ch?sslmode=disable")
 fi
-CERTHERDER_API_KEY=ch_acceptance.$(openssl rand -hex 24)
+CERT_HERDER_API_KEY=ch_acceptance.$(openssl rand -hex 24)
 # Development mode allows Vault without TLS.
 start server -p 127.0.0.1::8080 -e CERT_HERDER_DEV_MODE=true -e CERT_HERDER_MASTER_KEY="$(docker run --rm "$image" generate-master-key)" \
-	-e CERT_HERDER_API_BOOTSTRAP_JSON='[{"name":"acceptance","key":"'"$CERTHERDER_API_KEY"'","expires_at":"2099-01-01T00:00:00Z"}]' \
+	-e CERT_HERDER_API_BOOTSTRAP_JSON='[{"name":"acceptance","key":"'"$CERT_HERDER_API_KEY"'","expires_at":"2099-01-01T00:00:00Z"}]' \
 	"${settings[@]}" "$image"
-CERTHERDER_URL=$(address server 8080)
-export CERTHERDER_URL CERTHERDER_API_KEY
+CERT_HERDER_URL=$(address server 8080)
+export CERT_HERDER_URL CERT_HERDER_API_KEY
 wait_for docker run --rm --network "$name" curlimages/curl:8.17.0 -sf http://server:8080/health
 
 # --- Tests
 
 TF_ACC=1
-TF_ACC_TERRAFORM_PATH=$(readlink -f "$(command -v terraform)")
+TF_ACC_TERRAFORM_PATH=$(readlink -f "${TF_ACC_TERRAFORM_PATH:-$(command -v terraform)}")
 CHECKPOINT_DISABLE=1
 export TF_ACC TF_ACC_TERRAFORM_PATH CHECKPOINT_DISABLE
 test=(go test -count=1 -timeout 20m ./internal/provider -run "${ACC_RUN:-TestAcc}" "$@")
@@ -98,8 +99,8 @@ library=$(realpath ../go-cert-herder)
 caches=()
 [[ -n "${GOCACHE:-}" ]] && caches+=(-v "$GOCACHE:/gocache" -e GOCACHE=/gocache)
 [[ -n "${GOMODCACHE:-}" ]] && caches+=(-v "$GOMODCACHE:/gomod" -e GOMODCACHE=/gomod)
-CERTHERDER_URL=http://server:8080 VAULT_ADDR=http://vault:8200 \
+CERT_HERDER_URL=http://server:8080 VAULT_ADDR=http://vault:8200 \
 	docker run --rm --init --network "$name" --name "$name-tests" -u "$(id -u):$(id -g)" -e HOME=/tmp -e GOFLAGS=-buildvcs=false "${caches[@]}" \
 	-e TF_ACC -e TF_ACC_TERRAFORM_PATH=/usr/local/bin/terraform -v "$TF_ACC_TERRAFORM_PATH:/usr/local/bin/terraform:ro" -e CHECKPOINT_DISABLE \
-	-e CERTHERDER_URL -e CERTHERDER_API_KEY -e VAULT_ADDR -e VAULT_TOKEN -e ACC_VAULT_ROLE_ID -e ACC_VAULT_SECRET_ID \
+	-e CERT_HERDER_URL -e CERT_HERDER_API_KEY -e VAULT_ADDR -e VAULT_TOKEN -e ACC_VAULT_ROLE_ID -e ACC_VAULT_SECRET_ID \
 	-v "$PWD:/src" -v "$library:/go-cert-herder:ro" -w /src golang:1.27 "${test[@]}"

@@ -48,4 +48,5 @@ data "certherder_authority" "active" {
 - `not_before` (String) Start of the CA's validity.
 - `organization` (String) Organization in the CA's name. For `generate` and `csr`.
 - `permitted_dns_names` (Set of String) The CA can sign only for these domains and names below them, and for no IP addresses. For `generate`.
+- `revoked_at` (String) When the CA was revoked. Terraform warns about it at each refresh.
 - `state` (String) `pending` (waits for its certificate), `ready` (in the trust bundle), `active` (signs) or `retired`.

@@ -23,12 +23,15 @@ go vet ./... && go test -race ./... # includes the schema guard
 golangci-lint run ./...
 go mod tidy && go generate ./...    # must change nothing; writes docs/
 scripts/examples.sh                 # terraform validate on the examples and the guides
+scripts/licenses.sh                 # licences of the dependencies, for the release archives
 scripts/acceptance.sh               # against a server and Vault in containers, with SQLite
 DB=postgres scripts/acceptance.sh
 ```
 
-`scripts/acceptance.sh` starts everything and removes it afterwards. `CERTHERDER_IMAGE` selects the server's image, and
+`scripts/acceptance.sh` starts everything and removes it afterwards. `CERT_HERDER_IMAGE` selects the server's image, and
 `ACC_RUN=TestAccConsumer` the tests. Without Go on the machine, it runs the tests in a container.
+If you cannot read the released image, build one from the server's repository with `docker build`. On GitHub, the package
+settings of the image must give this repository read access while it is private.
 
 ## How it is built
 
@@ -39,7 +42,8 @@ whose schema is derived from the resource's (`lookup.go`). Start a new one from 
 - Secrets are write-only arguments, made with `secretAttributes`. Validate them with `secretText`: the usual validators
   repeat the value in their message. `TestAccSecretsAreNotStored` searches everything that Terraform writes, so add
   every new secret to it.
-- Creations send an `Idempotency-Key`, so that a repeated request cannot create two objects.
+- Creations go through `creating`: they run on if Terraform is interrupted, and a repeated request has the same
+  `Idempotency-Key`, so that it cannot create two objects.
 - An update sends every field, and clears those without a value: `""` for text, `[]` for lists, and `null` for the rest.
 - An update sends the `revision` that Terraform last read. It is in the private state.
 - Validate only what would otherwise give a confusing result. The server's messages are good.

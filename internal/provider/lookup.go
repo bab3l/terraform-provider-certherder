@@ -173,9 +173,6 @@ func (d *objectDataSource[M, O]) Read(ctx context.Context, req datasource.ReadRe
 	// Fill the resource's state, and take what the data source has too.
 	s := d.schema(ctx)
 	state := tfsdk.State{Schema: s, Raw: empty(s.Type().TerraformType(ctx))}
-	for _, name := range d.lookup.required {
-		resp.Diagnostics.Append(state.SetAttribute(ctx, path.Root(name), q[name])...)
-	}
 	var m M
 	resp.Diagnostics.Append(state.Get(ctx, &m)...)
 	if resp.Diagnostics.HasError() {

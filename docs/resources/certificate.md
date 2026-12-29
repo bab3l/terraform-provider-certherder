@@ -7,7 +7,7 @@ description: |-
   Creating it orders the certificate and waits until it is there. So does a change of domains (other names, not another order), issuer_id, provider_kind, acme_provider or custom_acme_url. Other changes, such as another profile, apply from the next renewal. cert-herder renews by itself. Terraform then only shows the new values of the computed attributes, and plans nothing.
   With provider_kind = "manual" nothing is ordered: upload the certificate in cert-herder.
   The private key is never in the state. Read it with the ephemeral resource certherder_certificate_private_key, or have it delivered to a destination.
-  If an order fails, the certificate stays in cert-herder and in the state. After a failed creation Terraform marks it as tainted, so the next apply replaces it; terraform untaint keeps it, and the next apply orders again.
+  If the first order fails, or takes longer than timeouts say, the certificate stays in cert-herder and in the state, and the apply ends with a warning. The next apply orders again, or waits again. Until then version_id and the attributes after it are null. If something must not go on without the certificate, check for that with a postcondition, as in the example. If an order after a change fails, that is an error.
   Destroying deletes the certificate with all versions and private keys. It does not revoke it, and copies that were delivered stay where they are.
 ---
 
@@ -21,7 +21,7 @@ With `provider_kind = "manual"` nothing is ordered: upload the certificate in ce
 
 The private key is never in the state. Read it with the ephemeral resource `certherder_certificate_private_key`, or have it delivered to a destination.
 
-**If an order fails,** the certificate stays in cert-herder and in the state. After a failed creation Terraform marks it as tainted, so the next apply replaces it; `terraform untaint` keeps it, and the next apply orders again.
+**If the first order fails,** or takes longer than `timeouts` say, the certificate stays in cert-herder and in the state, and the apply ends with a warning. The next apply orders again, or waits again. Until then `version_id` and the attributes after it are null. If something must not go on without the certificate, check for that with a `postcondition`, as in the example. If an order after a change fails, that is an error.
 
 **Destroying** deletes the certificate with all versions and private keys. It does not revoke it, and copies that were delivered stay where they are.
 
@@ -49,6 +49,14 @@ resource "certherder_certificate" "www" {
 
   timeouts = {
     create = "15m"
+  }
+
+  # Fails the apply if the CA does not issue the certificate. Without this, that is a warning.
+  lifecycle {
+    postcondition {
+      condition     = self.version_id != null
+      error_message = "The certificate was not issued. Apply again to order it again."
+    }
   }
 }
 
@@ -80,7 +88,7 @@ output "www_expires" {
 - `renewal_lead_seconds` (Number) How long before expiry to renew at the latest. Without it the profile decides, or else the server.
 - `sunset_at` (String) Stop automatic renewal from this time, such as `2027-12-31T00:00:00Z`.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
-- `wait_for_issue` (Boolean) Wait until an ordered certificate is there, and fail if the order does. Otherwise the attributes of the version are null, or those of the old version, until the next refresh. Default: `true`.
+- `wait_for_issue` (Boolean) Wait until an ordered certificate is there. Otherwise the attributes of the version are null, or those of the old version, until the next refresh. If the order fails, a later plan orders again. Default: `true`.
 
 ### Read-Only
 

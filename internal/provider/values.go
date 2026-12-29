@@ -24,6 +24,9 @@ import (
 // notEmpty is for optional text, where null means none.
 var notEmpty = stringvalidator.LengthAtLeast(1)
 
+// noSpaces is for names, from which the server would trim spaces, or refuse them.
+var noSpaces = stringvalidator.RegexMatches(regexp.MustCompile(`^\S+$`), "must not be empty or have spaces")
+
 var uuidText = stringvalidator.RegexMatches(regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`), "must be the ID of an object, a UUID in lower case")
 
 var lowerCase = stringvalidator.RegexMatches(regexp.MustCompile(`^[^\sA-Z]+$`), "must be in lower case, without spaces")
@@ -140,10 +143,12 @@ func secretUpdate(value types.String, version, before types.Int64, dropped bool)
 // errGone is for an object that exists but counts as deleted.
 var errGone = errors.New("not found")
 
+// isGone reports that cert-herder itself says that there is no such object. A 404 of something else, such as a
+// proxy, must not make Terraform forget objects.
 func isGone(err error) bool { return errors.Is(err, errGone) || certherder.IsNotFound(err) }
 
-// failure explains an error from the server.
-func failure(doing string, err error) diag.Diagnostic {
+// failure explains an error from the server. secrets are what it must not show.
+func failure(doing string, err error, secrets ...string) diag.Diagnostic {
 	hint := ""
 	switch certherder.ErrorCode(err) {
 	case certherder.APIERRORCODE_CHANGED:
@@ -156,7 +161,7 @@ func failure(doing string, err error) diag.Diagnostic {
 	case certherder.APIERRORCODE_FORBIDDEN:
 		hint = "The role of the provider's API key does not permit this. Most resources need the role admin."
 	}
-	return diag.NewErrorDiagnostic("Cannot "+doing, strings.TrimSpace(fmt.Sprintf("%s\n\n%s", err, hint)))
+	return diag.NewErrorDiagnostic("Cannot "+doing, masked(strings.TrimSpace(fmt.Sprintf("%s\n\n%s", err, hint)), secrets))
 }
 
 // enum converts required text for an update.

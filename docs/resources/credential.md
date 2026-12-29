@@ -3,15 +3,15 @@
 page_title: "certherder_credential Resource - certherder"
 subcategory: ""
 description: |-
-  An API key. It is ch_<key_id>.<secret>, and you choose the secret, so that it never has to be in the state. An API key cannot be changed: every change makes a new one and revokes the old one. Destroying it revokes it at once. The server keeps the revoked key in its list, unless delete_on_destroy is true.
-  With an ephemeral password, as in the example, the secret exists only during the apply that creates the key. If that apply fails before the key is stored, change the version to make a new key: the next apply has another password.
+  An API key. It is ch_<key_id>.<secret>, and you choose the secret, so that it never has to be in the state. An API key cannot be changed: every change makes a new one and deletes the old one. Destroying it revokes and deletes it at once. The audit log keeps its events.
+  With an ephemeral password, as in the example, the secret exists only during the apply that creates the key. If that apply fails before Vault has the key, change secret_wo_version to make a new key: the next apply has another password.
 ---
 
 # certherder_credential (Resource)
 
-An API key. It is `ch_<key_id>.<secret>`, and you choose the secret, so that it never has to be in the state. An API key cannot be changed: every change makes a new one and revokes the old one. Destroying it revokes it at once. The server keeps the revoked key in its list, unless `delete_on_destroy` is `true`.
+An API key. It is `ch_<key_id>.<secret>`, and you choose the secret, so that it never has to be in the state. An API key cannot be changed: every change makes a new one and deletes the old one. Destroying it revokes and deletes it at once. The audit log keeps its events.
 
-With an ephemeral password, as in the example, the secret exists only during the apply that creates the key. If that apply fails before the key is stored, change the version to make a new key: the next apply has another password.
+With an ephemeral password, as in the example, the secret exists only during the apply that creates the key. If that apply fails before Vault has the key, change `secret_wo_version` to make a new key: the next apply has another password.
 
 ## Example Usage
 
@@ -27,19 +27,13 @@ ephemeral "random_password" "web" {
   special = false
 }
 
-locals {
-  # Change it for a new API key, and with every other change to the key: that makes a new one too, which Vault then needs.
-  web_key_version = 1
-}
-
 resource "certherder_credential" "web" {
   name              = "web"
   role              = "consumer"
   consumer_id       = certherder_consumer.web.id
   expires_at        = "2027-12-31T00:00:00Z"
   secret_wo         = ephemeral.random_password.web.result
-  secret_wo_version = local.web_key_version
-  delete_on_destroy = true
+  secret_wo_version = 1 # change it for a new API key
 
   lifecycle {
     create_before_destroy = true # the old key works until Vault has the new one
@@ -53,7 +47,8 @@ resource "vault_kv_secret_v2" "web" {
   data_json_wo = jsonencode({
     api_key = "ch_${certherder_credential.web.key_id}.${ephemeral.random_password.web.result}"
   })
-  data_json_wo_version = local.web_key_version
+  # A number made from the key ID, so that Vault gets every new key, whatever the reason for it.
+  data_json_wo_version = parseint(substr(sha256(certherder_credential.web.key_id), 0, 12), 16)
 }
 ```
 
@@ -73,7 +68,6 @@ resource "vault_kv_secret_v2" "web" {
 ### Optional
 
 - `consumer_id` (String) ID of the consumer whose certificates the key can read. Required for the role `consumer`, and only allowed there.
-- `delete_on_destroy` (Boolean) Remove the key from the server's list too when it is destroyed or replaced. The audit log keeps its events. The server does not delete a consumer while the list has a key of it, even a revoked one, so set this to destroy both. Terraform uses the value from the last apply. Default: `false`.
 
 ### Read-Only
 
