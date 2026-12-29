@@ -25,7 +25,12 @@ cp "$(go env GOROOT)/LICENSE" licenses/go/LICENSE
 {
 	echo "The provider is linked with these modules. Their source is at the addresses, and their licences are in this folder."
 	echo
-	awk '{print "https://pkg.go.dev/" $1 "@" $2}' "$work/modules"
+	# In the addresses of the module proxy, "!a" stands for "A".
+	awk 'function escaped(s,  out, i, c) {
+		for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); out = out (c ~ /[A-Z]/ ? "!" tolower(c) : c) }
+		return out
+	}
+	{print $1, $2, "https://proxy.golang.org/" escaped($1) "/@v/" escaped($2) ".zip"}' "$work/modules"
 } >licenses/SOURCES
 
 # Every module must have a licence here.
