@@ -7,7 +7,7 @@ description: |-
   Creating it orders the certificate and waits until it is there. So does a change of domains (other names, not another order), issuer_id, provider_kind, acme_provider or custom_acme_url. Other changes, such as another profile, apply from the next renewal. cert-herder renews by itself. Terraform then only shows the new values of the computed attributes, and plans nothing.
   With provider_kind = "manual" nothing is ordered: upload the certificate in cert-herder.
   The private key is never in the state. Read it with the ephemeral resource certherder_certificate_private_key, or have it delivered to a destination.
-  If the first order fails, or takes longer than timeouts say, the certificate stays in cert-herder and in the state, and the apply ends with a warning. The next apply orders again, or waits again. Until then version_id and the attributes after it are null. If something must not go on without the certificate, check for that with a postcondition, as in the example. If an order after a change fails, that is an error.
+  A failed first order is only a warning: if it fails, or takes longer than timeouts say, the apply succeeds, and version_id and the attributes after it are null. An error would make Terraform replace the certificate. So it stays, and the next apply orders again, or waits again. If anything depends on the certificate, add the postcondition from the example: it fails the apply, and the certificate still stays. If an order after a change fails, that is an error.
   Destroying deletes the certificate with all versions and private keys. It does not revoke it, and copies that were delivered stay where they are.
 ---
 
@@ -21,7 +21,7 @@ With `provider_kind = "manual"` nothing is ordered: upload the certificate in ce
 
 The private key is never in the state. Read it with the ephemeral resource `certherder_certificate_private_key`, or have it delivered to a destination.
 
-**If the first order fails,** or takes longer than `timeouts` say, the certificate stays in cert-herder and in the state, and the apply ends with a warning. The next apply orders again, or waits again. Until then `version_id` and the attributes after it are null. If something must not go on without the certificate, check for that with a `postcondition`, as in the example. If an order after a change fails, that is an error.
+**A failed first order is only a warning:** if it fails, or takes longer than `timeouts` say, the apply succeeds, and `version_id` and the attributes after it are null. An error would make Terraform replace the certificate. So it stays, and the next apply orders again, or waits again. **If anything depends on the certificate, add the `postcondition` from the example:** it fails the apply, and the certificate still stays. If an order after a change fails, that is an error.
 
 **Destroying** deletes the certificate with all versions and private keys. It does not revoke it, and copies that were delivered stay where they are.
 
@@ -51,7 +51,7 @@ resource "certherder_certificate" "www" {
     create = "15m"
   }
 
-  # Fails the apply if the CA does not issue the certificate. Without this, that is a warning.
+  # Fails the apply if the CA does not issue the certificate. Without this, that is only a warning.
   lifecycle {
     postcondition {
       condition     = self.version_id != null

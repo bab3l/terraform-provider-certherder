@@ -122,9 +122,10 @@ func certificateSchema(ctx context.Context) schema.Schema {
 			"cert-herder renews by itself. Terraform then only shows the new values of the computed attributes, and plans nothing.\n\n" +
 			"With `provider_kind = \"manual\"` nothing is ordered: upload the certificate in cert-herder.\n\n" +
 			"The private key is never in the state. Read it with the ephemeral resource `certherder_certificate_private_key`, or have it delivered to a destination.\n\n" +
-			"**If the first order fails,** or takes longer than `timeouts` say, the certificate stays in cert-herder and in the state, and the apply ends with a warning. " +
-			"The next apply orders again, or waits again. Until then `version_id` and the attributes after it are null. If something must not go on without the certificate, " +
-			"check for that with a `postcondition`, as in the example. If an order after a change fails, that is an error.\n\n" +
+			"**A failed first order is only a warning:** if it fails, or takes longer than `timeouts` say, the apply succeeds, and `version_id` and the attributes after it are null. " +
+			"An error would make Terraform replace the certificate. So it stays, and the next apply orders again, or waits again. " +
+			"**If anything depends on the certificate, add the `postcondition` from the example:** it fails the apply, and the certificate still stays. " +
+			"If an order after a change fails, that is an error.\n\n" +
 			"**Destroying** deletes the certificate with all versions and private keys. It does not revoke it, and copies that were delivered stay where they are.",
 		Attributes: map[string]schema.Attribute{
 			"id":   idAttribute(),
@@ -405,6 +406,8 @@ type result struct {
 	diags   *diag.Diagnostics
 }
 
+const postconditionHint = "To fail the apply in this case, add a postcondition with the condition self.version_id != null to the lifecycle of the resource."
+
 // finish stores a certificate that was created or changed, and then orders it if the plan says so. before is
 // the version from the state, or nil for a new certificate. pending is an earlier order for the same
 // certificate, if there is one.
@@ -435,11 +438,11 @@ func (r *certificateResource) finish(ctx context.Context, changed *certherder.Ce
 	switch {
 	case errors.Is(err, errNotYet):
 		to.diags.AddWarning("The certificate is not there yet", "Terraform stopped waiting for it, because it was interrupted or the time in timeouts was over. "+
-			"The server goes on with the order, and the next apply waits for it again. Until then, the attributes of the version are those of the old one, or null.")
+			"The server goes on with the order, and the next apply waits for it again. Until then, the attributes of the version are those of the old one, or null. "+postconditionHint)
 	case err != nil && before == nil:
 		// An error would taint the certificate, and the next apply would replace it.
 		to.diags.AddWarning("The certificate was created, but its CA did not issue it", failure("", err).Detail()+
-			"\n\nThe next apply orders it again. Until then, the attributes of the version are null.")
+			"\n\nThe next apply orders it again. Until then, the attributes of the version are null. "+postconditionHint)
 	case err != nil:
 		to.diags.Append(failure("get the certificate from its CA", err))
 	case wait:

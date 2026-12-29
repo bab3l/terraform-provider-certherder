@@ -362,7 +362,7 @@ resource "certherder_certificate" "test" {
   domains   = ["failed-creation.test"]
 }
 `)
-	if out := w.must("apply", "-auto-approve", "-no-color"); !strings.Contains(out, "Warning: The certificate was created, but its CA did not issue it") {
+	if out := w.must("apply", "-auto-approve", "-no-color"); !strings.Contains(out, "Warning: The certificate was created, but its CA did not issue it") || !strings.Contains(out, "postcondition") {
 		t.Fatalf("no warning:\n%s", out)
 	}
 	id := w.id(certAddress)

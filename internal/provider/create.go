@@ -66,8 +66,12 @@ func (r *objectResource[M, O]) notCreated(ctx context.Context, req resource.Crea
 			break
 		}
 	}
+	what := "delete it, or import it,"
+	if r.name == credentials.name { // its secret may be lost, and nobody would know that the key works
+		what = "delete it"
+	}
 	return failure("tell whether the "+r.title+" was created", fmt.Errorf("%w\n\nThe server may have created it, but Terraform does not know it. "+
-		"Look in cert-herder for the %s%s that was created just now. If it is there, delete it, or import it, before you apply again", err, r.title, named),
+		"Look in cert-herder for the %s%s that was created just now. If it is there, %s before you apply again", err, r.title, named, what),
 		secretsIn(req.Config.Raw)...)
 }
 

@@ -41,7 +41,9 @@ var credentials = &object[credentialModel, certherder.Credential]{
 				"An API key cannot be changed: every change makes a new one and deletes the old one. " +
 				"Destroying it revokes and deletes it at once. The audit log keeps its events.\n\n" +
 				"With an ephemeral password, as in the example, the secret exists only during the apply that creates the key. If that apply fails before Vault has the key, " +
-				"change `secret_wo_version` to make a new key: the next apply has another password.",
+				"change `secret_wo_version` to make a new key: the next apply has another password.\n\n" +
+				"**Pressing Ctrl-C twice** during an apply kills the provider, and can leave an API key that works but that Terraform does not know. " +
+				"Compare the keys of the same name in cert-herder (`GET /api/v1/credentials?name=...`) with the `id` in `terraform state show`, and delete the others.",
 			Attributes: map[string]schema.Attribute{
 				"id": idAttribute(),
 				"name": schema.StringAttribute{

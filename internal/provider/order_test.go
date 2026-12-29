@@ -228,6 +228,9 @@ func TestUnknownCreationNamesTheObject(t *testing.T) {
 		if !strings.Contains(got, `The server may have created it`) || !strings.Contains(got, `API key with the name "deploy"`) {
 			t.Errorf("the message does not say what to look for: %s", got)
 		}
+		if !strings.Contains(got, "delete it before") || strings.Contains(got, "import") {
+			t.Errorf("an API key must only be deleted: %s", got)
+		}
 		if d := time.Since(start); d > createTimeout+time.Second {
 			t.Errorf("took %s", d)
 		}

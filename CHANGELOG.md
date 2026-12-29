@@ -3,7 +3,7 @@
 This project follows [Semantic Versioning](https://semver.org). Before 1.0, a minor version can have breaking changes,
 which are listed first.
 
-## [0.1.0] - not released yet
+## [0.1.0] - 2026-12-29
 
 The first version, for cert-herder 0.3 and Terraform 1.11 or later.
 
@@ -12,4 +12,6 @@ The first version, for cert-herder 0.3 and Terraform 1.11 or later.
 - Data sources for trust bundles and the server's version.
 - The ephemeral resource `certherder_certificate_private_key`.
 - A server's failures and interruptions of Terraform lose no object: creations run on, and orders are taken up again.
+- If the first order of a `certherder_certificate` fails, the apply ends with a warning and succeeds, because an error
+  would make Terraform replace the certificate. Add a `postcondition` if something depends on the certificate.
 - Secrets are write-only arguments. They are in no plan and no state.

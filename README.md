@@ -32,6 +32,13 @@ resource "certherder_certificate" "www" {
   name      = "www"
   issuer_id = certherder_authority.internal.issuer_id
   domains   = ["www.example.internal"]
+
+  lifecycle {
+    postcondition { # without this, a failed first order is only a warning
+      condition     = self.version_id != null
+      error_message = "The certificate was not issued. Apply again to order it again."
+    }
+  }
 }
 ```
 
@@ -50,6 +57,28 @@ create them again.
 **Secrets:** passwords, tokens and private keys are never in the plan or the state. You pass them in write-only
 arguments, whose names end in `_wo`, each with a version that you change to send the secret again. Private keys of
 certificates are read with an ephemeral resource.
+
+## A failed first order is only a warning
+
+If the CA does not issue a new certificate, `terraform apply` **succeeds with a warning**, and `version_id`,
+`certificate_pem` and the like are null. With an error, Terraform would replace the certificate at the next apply; so it
+stays, and the next apply orders again. If anything depends on the certificate, add the `postcondition` from the example
+above. It fails the apply, and the certificate still stays.
+
+## Interrupting Terraform
+
+After Ctrl-C, the provider finishes what it is creating, so wait for Terraform to end. **Pressing Ctrl-C twice** kills
+it, and what was being created can then exist in cert-herder without Terraform knowing it. For most objects the next
+apply then says that the name exists, and you can import them. Names of API keys are not unique, so nothing tells you
+about a key left that way. Look for keys that Terraform does not know, and delete them:
+
+```sh
+curl -s -H "X-API-Key: $CERT_HERDER_API_KEY" "$CERT_HERDER_URL/api/v1/credentials?name=web"
+terraform state show certherder_credential.web # the id that belongs to Terraform
+curl -X DELETE -H "X-API-Key: $CERT_HERDER_API_KEY" "$CERT_HERDER_URL/api/v1/credentials/ID"
+```
+
+## Development
 
 To work on the provider, see [CONTRIBUTING.md](CONTRIBUTING.md). The licence is the
 [Mozilla Public License 2.0](LICENSE).

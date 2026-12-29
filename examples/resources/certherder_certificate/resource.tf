@@ -21,7 +21,7 @@ resource "certherder_certificate" "www" {
     create = "15m"
   }
 
-  # Fails the apply if the CA does not issue the certificate. Without this, that is a warning.
+  # Fails the apply if the CA does not issue the certificate. Without this, that is only a warning.
   lifecycle {
     postcondition {
       condition     = self.version_id != null
