@@ -1,0 +1,32 @@
+# One pull request a week for everything, so one CI run. New releases wait 7 days before they are
+# proposed (30 for new majors). Security updates come at once, each in its own pull request: the
+# cool-down and the schedule do not apply to them.
+version: 2
+multi-ecosystem-groups:
+  weekly:
+    schedule:
+      interval: weekly
+      day: monday
+      time: "03:00"
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    multi-ecosystem-group: weekly
+    patterns: ["*"]
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+
+  - package-ecosystem: github-actions
+    directory: /
+    multi-ecosystem-group: weekly
+    patterns: ["*"]
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: pre-commit
+    directory: /
+    multi-ecosystem-group: weekly
+    patterns: ["*"]
+    cooldown:
+      default-days: 7
