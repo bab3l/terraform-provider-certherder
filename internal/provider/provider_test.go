@@ -69,9 +69,10 @@ func TestServerVersions(t *testing.T) {
 		handler http.HandlerFunc
 		want    string // part of the message, or "" for none
 	}{
-		{"supported", versionServer(t, "0.3.4", "1.0"), ""},
+		{"supported", versionServer(t, "0.4.1", "1.0"), ""},
+		{"older series", versionServer(t, "0.3.0", "1.0"), ""},
 		{"development", versionServer(t, "dev", "1.0"), ""},
-		{"newer series", versionServer(t, "0.4.0", "1.1"), "Warning: Untested cert-herder server: The server has version 0.4.0"},
+		{"newer series", versionServer(t, "0.5.0", "1.1"), "Warning: Untested cert-herder server: The server has version 0.5.0"},
 		{"other API", versionServer(t, "1.0.0", "2.0"), "Error: Unsupported cert-herder server"},
 		{"older than 0.3.0", http.NotFound, "Error: Unsupported cert-herder server: The server does not tell its version, so it is older than 0.3.0"},
 		{"wrong key", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }, "Error: The server does not accept the API key"},

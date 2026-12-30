@@ -3,6 +3,12 @@
 This project follows [Semantic Versioning](https://semver.org). Before 1.0, a minor version can have breaking changes,
 which are listed first.
 
+## [0.1.2] - 2026-12-30
+
+- Tested with cert-herder 0.4, so there is no warning about an untested server any more. 0.3 still works.
+- A guide that goes from an empty server to a certificate in Vault.
+- Release archives have signed statements (attestations) of their build and contents: see the README.
+
 ## [0.1.1] - 2026-12-30
 
 - Security: newer versions of `golang.org/x/net`, `golang.org/x/text` and `google.golang.org/grpc`, which fix 11 known

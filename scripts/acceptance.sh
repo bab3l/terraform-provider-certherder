@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-image=${CERT_HERDER_IMAGE:-ghcr.io/bab3l/cert-herder:0.3.0}
+image=${CERT_HERDER_IMAGE:-ghcr.io/bab3l/cert-herder:0.4.0}
 name=${ACC_NAME:-certherder-acc}-$$
 db=${DB:-sqlite}
 

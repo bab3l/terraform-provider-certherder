@@ -52,7 +52,8 @@ resource "certherder_certificate" "www" {
 
 | Provider | cert-herder | Terraform |
 | --- | --- | --- |
-| 0.1 | 0.3; 0.4 works, with a warning | 1.11 or later |
+| 0.1.2 | 0.3 and 0.4 | 1.11 or later |
+| 0.1.0, 0.1.1 | 0.3; 0.4 works, with a warning | 1.11 or later |
 
 An older server is refused. A newer one gives a warning, because the provider was not tested with it. Upgrade the
 server first, then the provider. The provider is in the Terraform Registry, not yet in the OpenTofu registry.

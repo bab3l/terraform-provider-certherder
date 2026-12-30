@@ -31,7 +31,9 @@ import (
 // lack what it needs. Newer ones get a warning.
 const (
 	supportedMajor = 0
-	supportedMinor = 3
+	supportedMinor = 4
+	// oldestServer has the API that this provider needs.
+	oldestServer = "0.3.0"
 )
 
 const (
@@ -201,8 +203,8 @@ func checkServer(ctx context.Context, client *certherder.Client, diags *diag.Dia
 	v, err := client.CheckServer(ctx)
 	switch {
 	case errors.Is(err, certherder.ErrUnsupportedServer) && certherder.StatusCode(err) == http.StatusNotFound:
-		diags.AddError("Unsupported cert-herder server", fmt.Sprintf("The server does not tell its version, so it is older than %d.%d.0, which this provider needs. "+
-			"Upgrade the server. If it is newer, check the url: it must be the address of cert-herder itself, without /api.", supportedMajor, supportedMinor))
+		diags.AddError("Unsupported cert-herder server", fmt.Sprintf("The server does not tell its version, so it is older than %s, which this provider needs. "+
+			"Upgrade the server. If it is newer, check the url: it must be the address of cert-herder itself, without /api.", oldestServer))
 		return
 	case errors.Is(err, certherder.ErrUnsupportedServer):
 		diags.AddError("Unsupported cert-herder server", err.Error())
