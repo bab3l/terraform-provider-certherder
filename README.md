@@ -78,6 +78,30 @@ terraform state show certherder_credential.web # the id that belongs to Terrafor
 curl -X DELETE -H "X-API-Key: $CERT_HERDER_API_KEY" "$CERT_HERDER_URL/api/v1/credentials/ID"
 ```
 
+## Verifying a release
+
+Terraform checks the signature of what it installs from the registry by itself. For an archive that you download
+from the [releases](https://github.com/bab3l/terraform-provider-certherder/releases), releases after 0.1.1 also
+have a signed statement of which workflow built it, from which commit (a
+[GitHub artifact attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations)).
+With the [GitHub CLI](https://cli.github.com/) 2.49 or later, signed in:
+
+```sh
+version=0.1.2
+gh attestation verify "terraform-provider-certherder_${version}_linux_amd64.zip" \
+  --repo bab3l/terraform-provider-certherder --source-ref "refs/tags/v${version}" \
+  --signer-workflow bab3l/terraform-provider-certherder/.github/workflows/release.yml
+```
+
+To get the list of what is in the programs (SBOM, SPDX), add
+`--predicate-type https://spdx.dev/Document/v2.3 --format json --jq '.[0].verificationResult.statement.predicate'`.
+The release also has `SHA256SUMS`, signed with the GPG key that the registry names:
+
+```sh
+gpg --verify "terraform-provider-certherder_${version}_SHA256SUMS.sig" "terraform-provider-certherder_${version}_SHA256SUMS"
+sha256sum --check --ignore-missing "terraform-provider-certherder_${version}_SHA256SUMS"
+```
+
 ## Development
 
 To work on the provider, see [CONTRIBUTING.md](CONTRIBUTING.md). The licence is the
