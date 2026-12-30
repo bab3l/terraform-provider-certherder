@@ -42,7 +42,8 @@ resource "certherder_certificate" "www" {
 }
 ```
 
-The [documentation](docs/index.md) describes each resource, with examples. The
+[Getting started](docs/guides/getting-started.md) goes from an empty server to a certificate in Vault. The
+[documentation](docs/index.md) describes each resource, with examples. The
 [guide to the internal CA](docs/guides/internal-ca.md) covers rotation and offline roots.
 
 | Provider | cert-herder | Terraform |
