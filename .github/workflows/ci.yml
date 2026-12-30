@@ -39,6 +39,8 @@ jobs:
             echo "::error::Run 'go mod tidy' and 'go generate ./...', and commit the result."
             exit 1
           fi
+      - name: Look for known vulnerabilities in code that is reachable
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - name: Check the licences of the dependencies
         run: scripts/licenses.sh
       - name: Validate the examples
