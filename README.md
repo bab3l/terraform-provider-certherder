@@ -2,6 +2,8 @@
 
 Manages [cert-herder](https://github.com/bab3l/cert-herder), which issues, renews and delivers TLS certificates.
 
+**Status:** public since 2026-12-30 and before 1.0.
+
 ```terraform
 terraform {
   required_providers {
@@ -46,11 +48,18 @@ resource "certherder_certificate" "www" {
 [documentation](docs/index.md) describes each resource, with examples. The
 [guide to the internal CA](docs/guides/internal-ca.md) covers rotation and offline roots.
 
+## Support and compatibility
+
 | Provider | cert-herder | Terraform |
 | --- | --- | --- |
-| 0.1 | 0.3 | 1.11 or later |
+| 0.1 | 0.3; 0.4 works, with a warning | 1.11 or later |
 
-An older server is refused. A newer one gives a warning, because the provider was not tested with it.
+An older server is refused. A newer one gives a warning, because the provider was not tested with it. Upgrade the
+server first, then the provider. The provider is in the Terraform Registry, not yet in the OpenTofu registry.
+
+There is one maintainer. Only the latest release gets fixes. Report problems as
+[issues](https://github.com/bab3l/terraform-provider-certherder/issues/new/choose), and vulnerabilities
+[privately](SECURITY.md).
 
 **API key:** it belongs to one tenant. With a key of another tenant, all objects look deleted, and Terraform plans to
 create them again.

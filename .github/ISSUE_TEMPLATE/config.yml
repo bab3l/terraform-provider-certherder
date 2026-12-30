@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/bab3l/terraform-provider-certherder/security/advisories/new
+    about: Privately. Never open a public issue for a security problem.

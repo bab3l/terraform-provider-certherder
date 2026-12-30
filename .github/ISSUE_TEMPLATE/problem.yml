@@ -1,0 +1,78 @@
+name: Problem
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **A security problem does not belong here.** [Report it privately](https://github.com/bab3l/terraform-provider-certherder/security/advisories/new).
+
+        Issues are public. Never paste keys, passwords, tokens or private keys, and replace names that you do not want to publish.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: "What you did, what you expected and what happened instead."
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Version of the provider
+      description: "From `.terraform.lock.hcl`"
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Version of cert-herder
+      description: "`GET /api/v1/version`"
+    validations:
+      required: true
+  - type: input
+    id: terraform
+    attributes:
+      label: Version of Terraform or OpenTofu
+      description: "`terraform version`"
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database of the server
+      options:
+        - PostgreSQL
+        - SQLite
+        - I do not know
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment of the server
+      options:
+        - Compose example from the deployment guide
+        - Own Compose or Docker setup
+        - Kubernetes
+        - Binary or other
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: "The smallest configuration that shows the problem, without secrets."
+      render: terraform
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output and log lines
+      description: "Terraform output, or lines of the server log. `TF_LOG=DEBUG` output can name things that you do not want to publish."
+      render: text
+  - type: checkboxes
+    id: secrets
+    attributes:
+      label: Before you send this
+      options:
+        - label: I removed keys, passwords, tokens and private keys
+          required: true
