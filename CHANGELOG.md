@@ -3,6 +3,11 @@
 This project follows [Semantic Versioning](https://semver.org). Before 1.0, a minor version can have breaking changes,
 which are listed first.
 
+## [0.1.1] - 2026-12-30
+
+- Security: newer versions of `golang.org/x/net`, `golang.org/x/text` and `google.golang.org/grpc`, which fix 11 known
+  vulnerabilities in code that the provider can reach.
+
 ## [0.1.0] - 2026-12-29
 
 The first version, for cert-herder 0.3 and Terraform 1.11 or later.
