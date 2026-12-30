@@ -40,7 +40,7 @@ jobs:
             exit 1
           fi
       - name: Look for known vulnerabilities in code that is reachable
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Check the licences of the dependencies
         run: scripts/licenses.sh
       - name: Validate the examples

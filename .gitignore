@@ -6,3 +6,14 @@
 *.tfstate.*
 *.tfplan
 /licenses/
+
+# Secrets: never commit. Test fixtures are added with `git add -f` after review.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.tfvars
+*.tfvars.json
+crash.log
