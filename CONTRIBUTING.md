@@ -51,4 +51,5 @@ go test ./internal/provider -run TestSchemaGuard -update-schemas
 
 1. Update the schemas (above), and give the changelog's section its date.
 2. Tag the commit on `main` as `v0.1.0`. The release workflow builds, signs and publishes it, and the Terraform registry
-   takes it from there. It needs the secrets `GPG_PRIVATE_KEY` and `PASSPHRASE`, and the key must be known to the registry.
+   takes it from there. It needs the secrets `GPG_PRIVATE_KEY` and `PASSPHRASE`
+   in the environment `release`, and the key must be known to the registry. The workflow *Check signing key* tests both.
